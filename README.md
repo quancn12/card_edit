@@ -7,6 +7,8 @@
 
 Tải các file HTML về máy hoặc lấy repo rồi mở trong trình duyệt. Cả hai demo chạy ngoại tuyến.
 
+Demo nhận thẻ nhúng React, React DOM và Scheduler theo [giấy phép MIT](THIRD-PARTY-NOTICES.txt).
+
 ## Tích hợp vào web
 
 Xem [hướng dẫn bàn giao](goi-the-mon-premium/CLAUDE-DAU-THE.md). Bản vá đầy đủ nối thẻ Hóa vào màn Hôm nay và màn nhận thẻ vào bước tạo hồ sơ thành công. Mã thẻ hỗ trợ cả Toán và Lý khi màn chứa cung cấp dữ liệu của môn đó.
