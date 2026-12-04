@@ -9,6 +9,8 @@ Mở [trang thử thẻ](https://quancn12.github.io/card_edit/) để nhận th�
 
 Tải các file HTML về máy hoặc lấy repo rồi mở trong trình duyệt. Cả hai demo chạy ngoại tuyến.
 
+Trên điện thoại, mở trang thử thẻ qua HTTPS để thẻ bắt sáng theo góc máy. Nếu trình duyệt yêu cầu quyền cảm biến, bấm **Bật nghiêng theo máy**. Có thể vuốt mặt thẻ để đổi góc trên mọi màn hình cảm ứng.
+
 Demo nhận thẻ nhúng React, React DOM và Scheduler theo [giấy phép MIT](THIRD-PARTY-NOTICES.txt).
 
 ## Tích hợp vào web

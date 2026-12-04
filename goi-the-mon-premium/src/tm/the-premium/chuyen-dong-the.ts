@@ -1,5 +1,6 @@
 import { taoTrinhVe, type TinhHieuUng, type ViTri } from './hinh-the-premium'
 import { kep, THOI_LUONG, tuTheLuc } from './nhip-the'
+import { ngheNghiengMay } from './cam-bien-the'
 
 interface TuyChon extends TinhHieuUng {
   giamChuyenDong: boolean
@@ -15,6 +16,7 @@ export function ganHieuUngThe(khung: HTMLElement, mat: HTMLElement, canvas: HTML
   const media = window.matchMedia?.('(prefers-reduced-motion: reduce)')
   const dich: ViTri = { x: 0, y: 0 }
   const hienTai: ViTri = { x: 0, y: 0 }
+  const huongMay: ViTri = { x: 0, y: 0 }
   let tuyChon = banDau
   let giam = false
   let quetLuc: number | null = null
@@ -23,6 +25,7 @@ export function ganHieuUngThe(khung: HTMLElement, mat: HTMLElement, canvas: HTML
   let rong = 0
   let cao = 0
   let conTro: number | null = null
+  let uuTienTay = false
 
   function ve(luc: number) {
     frame = 0
@@ -69,15 +72,18 @@ export function ganHieuUngThe(khung: HTMLElement, mat: HTMLElement, canvas: HTML
 
   function traVeGiua() {
     conTro = null
-    dich.x = 0
-    dich.y = 0
+    uuTienTay = false
+    dich.x = giam ? 0 : huongMay.x
+    dich.y = giam ? 0 : huongMay.y
     khung.classList.remove('interacting')
     henVe()
   }
 
   function capNhatChuyenDong() {
+    const cu = giam
     giam = tuyChon.giamChuyenDong || media?.matches === true || document.documentElement.classList.contains('may-yeu')
     khung.classList.toggle('still', giam)
+    if (cu !== giam) canLaiMay()
     if (giam) {
       hienTai.x = 0
       hienTai.y = 0
@@ -89,6 +95,7 @@ export function ganHieuUngThe(khung: HTMLElement, mat: HTMLElement, canvas: HTML
     if (giam || (event.pointerType !== 'mouse' && event.pointerId !== conTro)) return
     const r = mat.getBoundingClientRect()
     if (!r.width || !r.height) return
+    uuTienTay = true
     dich.x = gioiHan(2 * (event.clientX - r.left) / r.width - 1, -1, 1)
     dich.y = gioiHan(2 * (event.clientY - r.top) / r.height - 1, -1, 1)
     khung.classList.add('interacting')
@@ -132,6 +139,15 @@ export function ganHieuUngThe(khung: HTMLElement, mat: HTMLElement, canvas: HTML
 
   const controller = new AbortController()
   const nghe = { signal: controller.signal }
+  const canLaiMay = ngheNghiengMay(mat, (x, y, theoMay) => {
+    huongMay.x = x
+    huongMay.y = y
+    khung.classList.toggle('theo-may', theoMay && !giam)
+    if (giam || uuTienTay) return
+    dich.x = x
+    dich.y = y
+    henVe()
+  }, () => !giam, controller.signal)
   mat.addEventListener('pointerdown', batDau, nghe)
   mat.addEventListener('pointermove', diChuyen, nghe)
   mat.addEventListener('pointerleave', traVeGiua, nghe)
@@ -155,7 +171,7 @@ export function ganHieuUngThe(khung: HTMLElement, mat: HTMLElement, canvas: HTML
       theoDoiMayYeu.disconnect()
       cancelAnimationFrame(frame)
       clearTimeout(henQuet)
-      khung.classList.remove('scanning', 'interacting', 'still')
+      khung.classList.remove('scanning', 'interacting', 'still', 'theo-may')
     },
   }
 }

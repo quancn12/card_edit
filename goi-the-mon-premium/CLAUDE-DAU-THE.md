@@ -15,6 +15,8 @@ Bản nối được chuẩn bị từ commit `a44fa8f`. Nếu checkout đã đ�
 
 Nếu web đã cài bản có nhịp quét 820 ms, áp dụng `cap-nhat-kich-hoat-the.patch`. Với bản cũ hơn, áp dụng `cap-nhat-chuyen-dong.patch` trước, rồi áp dụng `cap-nhat-kich-hoat-the.patch`. Dùng `git apply --check` cho mỗi bản vá trước khi áp dụng.
 
+Nếu đã có màn nhận thẻ, chỉ cần áp dụng `cap-nhat-nghieng-the.patch` để thêm cảm biến. Nếu vừa nâng cấp từ bản cũ, áp dụng bản vá này sau hai bước trên. Bản vá đầy đủ đã gồm cả ba thay đổi.
+
 ## Kiểm tra trong web
 
 ```powershell
@@ -38,6 +40,8 @@ Trên màn **Hôm nay**, thẻ Hóa nhận lớp, tên, trạng thái, dư nợ,
 Nút **Thử quét sáng** chạy một đoạn khoảng 820 ms. Các tư thế chính nằm trong `nhip-the.ts`, được nội suy theo thời gian thật. Toán quét ánh sáng qua các mặt cắt, Lý truyền một xung giữa hai cực và Hóa làm sáng từng nhóm liên kết. Đoạn chỉ phát khi bấm. Có chế độ giảm chuyển động và dấu sáng tĩnh ngắn. HTML so sánh và component trên web dùng chung mã dựng chuyển động.
 
 Màn nhận thẻ mới xuất hiện trong bước **Thẻ của em đã mở**, sau khi hệ thống xác nhận tạo hồ sơ và web lưu phiên thành công. Người học có thể kéo thẻ hoặc bấm **Nhận thẻ** để xem đoạn đọc thẻ dài khoảng 1,2 giây. Nút **Học tiếp ngay** gọi thẳng luồng học hiện tại. Bản HTML thử cả ba môn bằng dữ liệu mẫu. Bước tạo hồ sơ hiện tại của app gắn thẻ Hóa bằng dữ liệu đã có.
+
+Trên điện thoại mở trang qua HTTPS, mặt thẻ lấy góc cầm ban đầu làm mốc rồi nghiêng theo hai trục của màn hình. Trình duyệt cần quyền sẽ hiện nút **Bật nghiêng theo máy**. Trong lúc vuốt hoặc kéo thẻ, ngón tay điều khiển góc nghiêng. Chế độ giảm chuyển động tạm dừng cảm biến.
 
 ## Gắn Toán và Lý khi có dữ liệu môn
 

@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ganHieuUngThe } from './chuyen-dong-the'
+import NutNghiengMay from './NutNghiengMay'
 import type { BienThe, MonThe } from './hinh-the-premium'
 import css from './the-mon-premium.css?raw'
 
@@ -162,6 +163,7 @@ function MatTheMon({ duLieu, bienThe = 'holo', doLapLanh = 86, dieuKhien = true,
     {dieuKhien && <div className="actions" onClick={event => event.stopPropagation()} onKeyDown={event => event.stopPropagation()}>
       <button type="button" className="primary" onClick={quetSang}>✦ Thử quét sáng</button>
       <button type="button" aria-pressed={matSau} onClick={() => datMatSau(!matSau)}>{matSau ? 'Về mặt trước' : 'Lật mặt sau'}</button>
+      <NutNghiengMay />
       <span className="visually-hidden" role="status">{matSau ? 'Mặt sau thẻ' : 'Mặt trước thẻ'}</span>
     </div>}
   </section>

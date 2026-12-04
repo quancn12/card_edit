@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import TheMonPremium, { type BienThe, type DuLieuTheMon } from './TheMonPremium'
+import NutNghiengMay from './NutNghiengMay'
 import './man-kich-hoat-the.css'
 
 interface PropsManKichHoatThe {
@@ -155,6 +156,7 @@ export default function ManKichHoatThe({ duLieu, bienThe = 'holo', gon = false, 
         {buoc !== 'quet' && <span aria-hidden="true">→</span>}
       </button>
       {buoc !== 'xong' && <button className="kh-the-di-ngay" type="button" onClick={vaoHoc}>{nhanVaoHoc} ngay</button>}
+      {buoc !== 'quet' && !yen && <NutNghiengMay />}
     </div>
   </section>
 }

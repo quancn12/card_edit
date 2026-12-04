@@ -23,6 +23,7 @@ button:focus-visible { outline: 2px solid var(--tr-hs-nut, #2b9f73); outline-off
   transition: transform .28s cubic-bezier(.2,.7,.2,1);
 }
 .interacting .card-motion { transition-duration: .07s; }
+.theo-may:not(.interacting) .card-motion { transition: none; }
 .flip { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .62s cubic-bezier(.2,.75,.2,1); }
 [data-flipped] .flip { transform: rotateY(180deg); }
 .face {
@@ -201,6 +202,8 @@ button:focus-visible { outline: 2px solid var(--tr-hs-nut, #2b9f73); outline-off
 .statistics dd { overflow-wrap: anywhere; }
 .actions { margin: 10px auto 0; width: min(100%, 560px); gap: 8px; }
 .actions button { min-height: 44px; }
+.actions small.kh-nghieng-may { color: var(--tr-chu, #e9ecf2); }
+.still .kh-nghieng-may { display: none; }
 .visually-hidden {
   position: absolute;
   width: 1px;

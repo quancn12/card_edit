@@ -55,6 +55,15 @@
 .kh-the-hanh-dong:disabled { cursor: progress; background: var(--kht-shadow); color: var(--kht-ink); }
 .kh-the-di-ngay { color: var(--kht-ink); border: 1px solid transparent; background: transparent; }
 .kh-the-di-ngay:hover { color: var(--kht-light); text-decoration: underline; }
+.kh-the-actions button.kh-nghieng-may {
+  padding-inline: 12px;
+  border: 1px solid color-mix(in srgb, var(--kht-light) 32%, transparent);
+  background: transparent;
+  color: var(--kht-light);
+  font-size: 12px;
+}
+.kh-the-actions small.kh-nghieng-may { color: var(--kht-muted); }
+.may-yeu .kh-the .kh-nghieng-may { display: none; }
 .kh-the-stage {
   grid-area: canh;
   position: relative;
@@ -222,6 +231,7 @@
   .kh-the-grip { top: 14%; }
 }
 @media (prefers-reduced-motion: reduce) {
+  .kh-the .kh-nghieng-may { display: none; }
   .kh-the .kh-the-grip, .kh-the .kh-the-reader-slot { transition: none; }
   .kh-the[data-buoc='quet'] :is(.kh-the-grip, .kh-the-portal, .kh-the-reader-slot, .kh-the-flare, .kh-the-sparks i) { animation: none; }
 }
