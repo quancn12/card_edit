@@ -1,0 +1,1949 @@
+diff --git a/src/tm/TheDdh.tsx b/src/tm/TheDdh.tsx
+--- a/src/tm/TheDdh.tsx
++++ b/src/tm/TheDdh.tsx
+@@ -12,13 +12,24 @@
+ import { HomNayTrenThe, NhanTrangThai, SoDem, type CumDayChuyen, type TheHomNay } from './the-hom-nay'
+ import { TheMucTieu, type PhanMucTieu } from './the-muc-tieu'
+ import { phienThe } from './the-muc-tieu-kho'
+-import { chonNhanThe } from './the-nhan'
++import { chonNhanThe, type NhanThe } from './the-nhan'
+ import './the-ddh.css'
+ 
+ /** Chàm khi mở thẻ · Lục khi vững 1/3 số bài của lớp · Vàng 2/3 · Kim cương khi vững hết · Khoá khi thẻ hết hiệu lực (thầy 30/11: thẻ KHÔNG đổi màu nữa —
+  *  hết hạn chỉ hiện nhãn «Thẻ hết hạn», thẻ giữ màu của bộ giao diện). */
+ export type HangTheDdh = 'cham' | 'luc' | 'vang' | 'kim' | 'khoa'
+ export const HANG_THE_DDH: readonly HangTheDdh[] = ['cham', 'luc', 'vang', 'kim', 'khoa']
++
++export interface DuLieuMatTheDdh {
++  ten: string
++  khoi: KhoiThe
++  soThe?: string
++  nhanTran?: string
++  nhanTT: NhanThe | null
++  chiSoGoc: { nhan: string; giaTri: number | string; donVi: string }
++  han?: { nhan: string; giaTri: string }
++  homNay: TheHomNay | null
++}
+ 
+ export interface PropsTheDdh {
+   /** Tên em — thẻ tự in hoa theo tiếng Việt. Rỗng ⇒ dòng mờ «TÊN CỦA EM» (màn Mở thẻ lúc em chưa gõ). */
+@@ -48,6 +59,8 @@
+   homNay?: TheHomNay | null
+   /** 24/11 (thầy chốt bản vẽ v7): khe dây chuyền phản ứng do màn Hôm nay đưa vào (src/tm/hoc/day-chuyen.tsx, mảnh nạp lười). */
+   homNayCum?: CumDayChuyen
++  /** Màn có mặt thẻ riêng nhận cùng dữ liệu đã chuẩn hoá. Vùng mục tiêu vẫn dùng mặt gốc. */
++  veMat?: (duLieu: DuLieuMatTheDdh) => ReactNode
+ }
+ 
+ export const TEN_THE_TRONG = 'TÊN CỦA EM'
+@@ -102,7 +115,7 @@
+   </div>
+ }
+ 
+-export default function TheDdh({ ten, soThe, nhan, lonNhan, lon, don, hanNhan, han, hang = 'cham', hetHan, mucTieu = 'sua', demNguoc = true, homNay, homNayCum }: PropsTheDdh) {
++export default function TheDdh({ ten, soThe, nhan, lonNhan, lon, don, hanNhan, han, hang = 'cham', hetHan, mucTieu = 'sua', demNguoc = true, homNay, homNayCum, veMat }: PropsTheDdh) {
+   const tenGon = ten.trim().replace(/\s+/g, ' ')
+   const chuTen = tenGon ? tenGon.toLocaleUpperCase('vi') : TEN_THE_TRONG
+   const lonChu = String(lon)
+@@ -113,7 +126,21 @@
+   const dnNam = demNguoc && phien && (khoiPhien === '10' || khoiPhien === '11') ? tinhDemNamHoc(gioMayChu()) : null
+   const hn = phien && homNay ? homNay : null
+   const nhanTT = phien ? chonNhanThe({ hetHan: hetHan ?? hang === 'khoa', hn }) : null
+-  const mat = (mt?: PhanMucTieu): ReactNode => <section className="nc-the dd-the" data-hang={hang} data-mt={mt?.vung ? '' : undefined} data-gon={phien ? '' : undefined} data-hn={hn?.kieu} data-dc={hn && homNayCum ? '' : undefined} data-khac={mt?.khac || undefined} aria-label={`Thẻ Đỗ Đại Học môn Hóa của ${tenGon || 'em'}: ${lonNhan.toLocaleLowerCase('vi')} ${lonChu} ${don}, ${hanNhan.toLocaleLowerCase('vi')} ${han}`}>
++  const hanMat = hn?.kieu === 'no'
++    ? { nhan: 'TRẢ HẾT TRƯỚC', giaTri: hn.hanHet }
++    : { nhan: hanNhan, giaTri: han }
++  const mat = (mt?: PhanMucTieu): ReactNode => veMat && !mt
++    ? veMat({
++      ten: chuTen,
++      khoi,
++      soThe: !phien && soThe ? soThe : undefined,
++      nhanTran: !phien && nhan ? nhan : undefined,
++      nhanTT,
++      chiSoGoc: { nhan: lonNhan, giaTri: lon, donVi: don },
++      han: hanMat.giaTri ? hanMat : undefined,
++      homNay: hn,
++    })
++    : <section className="nc-the dd-the" data-hang={hang} data-mt={mt?.vung ? '' : undefined} data-gon={phien ? '' : undefined} data-hn={hn?.kieu} data-dc={hn && homNayCum ? '' : undefined} data-khac={mt?.khac || undefined} aria-label={`Thẻ Đỗ Đại Học môn Hóa của ${tenGon || 'em'}: ${lonNhan.toLocaleLowerCase('vi')} ${lonChu} ${don}, ${hanNhan.toLocaleLowerCase('vi')} ${han}`}>
+     <Nen /><Benzen /><i className="nc-bong" aria-hidden="true" />
+     <div className="nc-tren"><span className="nc-hieu"><BinhThe />Đỗ Đại Học · Môn Hóa</span>{phien ? !hn && nhanTT && <NhanTrangThai nhan={nhanTT} /> : nhan && <span className="nc-lan">{nhan}</span>}</div>{/* có số hôm nay ⇒ nhãn nằm chỗ trống trên-trái (the-hom-nay.tsx) */}
+     {/* thẻ trong app (thầy 23/11 «thẻ Đỗ Đại Học môn hóa chuyển xuống chỗ biểu tượng vòng benzen»): hiệu thẻ thành MỘT khối bên phải hàng số lớn —
+@@ -123,7 +150,7 @@
+     <div className="nc-giua dd-giua"><LogoThe />{!phien && <div className="nc-du-no"><small>{lonNhan}</small><b data-dai={lonChu.length >= 4 || undefined}>{lonChu}<em>{don}</em></b></div>}</div>
+     {mt?.vung}
+     <div className="nc-so-the">{soThe}</div>
+-    <div className="nc-duoi"><div className="nc-o"><small>THẺ ĐỖ ĐẠI HỌC · HOÁ {khoi}</small>{/* thầy 23/11: thay «CHỦ THẺ»; 24/11 thêm «MÔN HÓA»; 30/11 «lớp 10 hiển thị lớp 10…» ⇒ ghi khối lớp */}<TenTrenThe ten={chuTen} trong={!tenGon} /></div><div className="nc-o nc-han">{hn?.kieu === 'no' ? <><small>TRẢ HẾT TRƯỚC</small><b>{hn.hanHet}</b></> : <><small>{hanNhan}</small><b>{han}</b></>}</div></div>
++    <div className="nc-duoi"><div className="nc-o"><small>THẺ ĐỖ ĐẠI HỌC · HOÁ {khoi}</small>{/* thầy 23/11: thay «CHỦ THẺ»; 24/11 thêm «MÔN HÓA»; 30/11 «lớp 10 hiển thị lớp 10…» ⇒ ghi khối lớp */}<TenTrenThe ten={chuTen} trong={!tenGon} /></div><div className="nc-o nc-han"><small>{hanMat.nhan}</small><b>{hanMat.giaTri}</b></div></div>
+     {hn && <HomNayTrenThe hn={hn} cum={homNayCum} nhanTT={nhanTT} />}
+   </section>
+   const the = phien && mucTieu !== 'an' ? <TheMucTieu phien={phien} sua={mucTieu === 'sua'}>{mat}</TheMucTieu> : mat()
+diff --git a/src/tm/hoc/hom-nay.tsx b/src/tm/hoc/hom-nay.tsx
+--- a/src/tm/hoc/hom-nay.tsx
++++ b/src/tm/hoc/hom-nay.tsx
+@@ -9,13 +9,15 @@
+ // biến --tr-* của app. Không có hàng liên kết chân trang: app chưa có trang Điều khoản / Chính sách / Liên hệ nào để dẫn tới (không bịa đường dẫn).
+ // Số liệu: thẻ + bài đang học từ bản đồ máy chủ (`/hs/the/ban-do`, hỏi MỘT lần mỗi lượt mở app, nhớ dùng chung với màn Bản đồ); chuỗi ngày + nguyên tử từ
+ // bản tổng quan thưởng cổng đã có; số câu hôm nay do Hôm nay báo; bước tới Kiểm tra cuối bài từ `/hs/the/hoc-tiep`. Lệnh nào hỏng ⇒ bỏ đúng phần ấy.
+-import { useEffect, useLayoutEffect, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
++import { useEffect, useLayoutEffect, useState, useSyncExternalStore, type ComponentProps, type CSSProperties, type ReactNode } from 'react'
+ import { createPortal } from 'react-dom'
+ import { HangChiSo } from '../hang-chi-so'
+ import { ChonGiaoDien } from '../chon-giao-dien'
+ import { MAU_MAC_DINH } from '../mau-giao-dien'
+ import { useGiaoDien } from '../dung-giao-dien'
+-import TheDdh, { type PropsTheDdh } from '../TheDdh'
++import TheDdh, { type DuLieuMatTheDdh, type PropsTheDdh } from '../TheDdh'
++import { CHU_NHAN_THE } from '../the-nhan'
++import TheMonPremium from '../the-premium/TheMonPremium'
+ import { layBanDo, type BanDo } from './api'
+ import { bieuTuongCuaBai, LucGiac } from './bieu-tuong-bai'
+ import { banDoDaNho, ngheBanDo, nhoBanDo } from './bo-nho'
+@@ -61,6 +63,52 @@
+ }
+ 
+ const useBanDo = (token: string): BanDo | null => useSyncExternalStore(ngheBanDo, () => banDoDaNho(token), () => null)
++
++/** Dữ liệu máy chủ lên mặt thẻ mới. Dùng nguyên trạng thái và hạn đã chọn ở TheDdh. */
++function duLieuThePremium(mat: DuLieuMatTheDdh, tuan7: readonly { lam: number }[]) {
++  const hn = mat.homNay
++  const duLieu: ComponentProps<typeof TheMonPremium>['duLieu'] = {
++    mon: 'hoa',
++    ten: mat.ten,
++    khoi: mat.khoi,
++    han: mat.han,
++    chiSo: mat.chiSoGoc,
++    trangThai: mat.nhanTT
++      ? { chu: CHU_NHAN_THE[mat.nhanTT], kieu: mat.nhanTT }
++      : mat.nhanTran ? { chu: mat.nhanTran, kieu: 'thuong' } : undefined,
++  }
++  const thongKe: NonNullable<typeof duLieu.thongKe>[number][] = []
++  if (hn?.kieu === 'no') {
++    const nhanTra = hn.het ? 'Phải trả hết hôm nay' : 'Tối thiểu hôm nay'
++    duLieu.chiSo = {
++      nhan: 'Dư nợ câu', giaTri: hn.duNo, donVi: 'câu',
++      moTaGon: 'câu dư nợ',
++    }
++    thongKe.push(
++      { nhan: nhanTra, giaTri: hn.phaiTra, donVi: 'câu' },
++      { nhan: 'Đã trả hôm nay', giaTri: hn.daTra, donVi: 'câu' },
++      { nhan: 'Lãi mỗi đêm', giaTri: hn.lai + '%' },
++    )
++  } else if (hn) {
++    duLieu.chiSo = {
++      nhan: hn.kieu === 'xong' ? 'Đã học hôm nay' : 'Hôm nay đã làm',
++      giaTri: hn.daLam,
++      donVi: '/ ' + hn.muc + ' câu',
++      moTaGon: '/ ' + hn.muc + ' câu hôm nay',
++    }
++    if (hn.kieu === 'xong') {
++      if (hn.chuoi) thongKe.push({ nhan: 'Chuỗi', giaTri: hn.chuoi, donVi: 'ngày' })
++      thongKe.push({ nhan: 'Còn nợ', giaTri: hn.conNo, donVi: 'câu' })
++    }
++  } else if (mat.soThe) {
++    thongKe.push({ nhan: 'Mã thẻ', giaTri: mat.soThe })
++  }
++  if (tuan7.length) {
++    thongKe.push({ nhan: '7 ngày qua', giaTri: tuan7.reduce((tong, ngay) => tong + ngay.lam, 0), donVi: 'câu' })
++  }
++  duLieu.thongKe = thongKe
++  return duLieu
++}
+ 
+ /** Cột Hôm nay + CHỖ GẮN phần bán thẻ (tấm hết năng lượng, màn Thẻ đầy đủ — ../ban-the/ChoBanThe): chỗ gắn luôn dựng kể cả khi Hôm nay chưa có khe
+  *  (em đang làm chặng, đang ở mục khác) để lệnh nào trả `het_nang_luong` cũng mở được tấm. */
+@@ -144,14 +192,21 @@
+   // lại»: từ 0285fc5 giá ống vẽ ở MỌI trạng thái nhưng dòng này vẫn chỉ dựng 7 ngày khi thẻ «đang học» ⇒ thẻ nợ / đã xong nhận [] ⇒ giá trống (chỉ «7 NGÀY ·
+   // 0 câu» + vạch mức + hai thanh giá). Nay dựng ở mọi trạng thái, hôm nay = số câu đã làm thật hôm nay (không phải số đã trả nợ).
+   const tuan7 = homNay && coSo ? tuanDu(tin.t7, daLam, muc) : []
++  const cum = the && homNay ? cumDayChuyen(homNay, tuan7, the.soThe) : null
++  const docTuan = tuan7.map((ngay) => ngay.thu + ': ' + ngay.lam + ' câu').join(', ')
+   return <><CatThe v={homNay ? { hn: homNay, tuan7 } : null} /><ChipChang khe={tin.khe} daLam={daLam} />{the && oThe && createPortal(
+-    // Chạm mặt thẻ ⇒ mở Bản đồ; chạm / gõ trong ô MỤC TIÊU (hay tấm gợi ý) thì KHÔNG — trước đây bấm ô mục tiêu mở luôn Bản đồ, gõ phím cách / Enter trong ô
+-    // cũng mở (sự kiện nổi lên khối bọc). Bàn phím: chỉ khi tiêu điểm nằm ĐÚNG khối thẻ.
+     <><MolTrenThe hn={homNay} nhac={tin.nhac} daLam={daLam} />
+-    <div className="tmh tmg-hn-the tmh-bd-the" role="button" tabIndex={0} aria-label="Thẻ Đỗ Đại Học của em. Bấm để mở Bản đồ."
+-      onClick={(e) => { if (!(e.target as Element).closest?.('.dd-mt, .dd-mt-tam, button, input, a')) moBanDo() }}
+-      onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); moBanDo() } }}>
+-      <TheDdh {...the} ten={conThu !== null ? '' : the.ten} mucTieu="an" homNay={homNay} homNayCum={homNay ? cumDayChuyen(homNay, tuan7, the.soThe) : undefined} />
++    <div className="tmh tmg-hn-the tmh-bd-the" data-the-premium="">
++      <TheDdh {...the} ten={conThu !== null ? '' : the.ten} mucTieu="an" homNay={homNay}
++        veMat={(mat) => <TheMonPremium duLieu={duLieuThePremium(mat, tuan7)} onMoBanDo={() => moBanDo()} />} />
++      {cum && <details className="tmg-hn-daychuyen">
++        <summary>Dây chuyền phản ứng</summary>
++        <div className="tmg-hn-daychuyen-than">
++          {cum.bieuDo && <div className="tmg-hn-daychuyen-lich" role={docTuan ? 'img' : undefined}
++            aria-label={docTuan ? 'Số câu trong 7 ngày: ' + docTuan : undefined}>{cum.bieuDo}</div>}
++          {cum.dayChuyen}
++        </div>
++      </details>}
+     </div></>, oThe)}{createPortal(
+     <aside className="tmh tmg-hn" aria-label="Thẻ và nhiệm vụ của em">
+       <div className="tmg-hn-cot">
+diff --git a/src/tm/hoc/gan.css b/src/tm/hoc/gan.css
+--- a/src/tm/hoc/gan.css
++++ b/src/tm/hoc/gan.css
+@@ -48,6 +48,13 @@
+ .tmg-hn-the { display: block; max-width: 460px; border-radius: 22px; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform 160ms ease; }
+ .tmg-hn-the:active { transform: scale(.985); }
+ .tmg-hn-the:focus-visible { outline: 3px solid var(--tr-hs); outline-offset: 3px; }
++.tmg-hn-the[data-the-premium] { cursor: auto; }
++.tmg-hn-the[data-the-premium]:active { transform: none; }
++.tmg-hn-daychuyen { margin-top: 4px; }
++.tmg-hn-daychuyen > summary { min-height: 44px; padding: 11px 4px; cursor: pointer; font-weight: 600; touch-action: manipulation; }
++.tmg-hn-daychuyen > summary:focus-visible { outline: 3px solid var(--tr-hs); outline-offset: 2px; border-radius: 8px; }
++.tmg-hn-daychuyen-than { --t: var(--tr-hs-tren); --b: var(--tr-hs); background: var(--tr-hs); border-radius: 12px; padding: 8px 12px; }
++.tmg-hn-daychuyen-lich { display: flex; justify-content: flex-end; margin-bottom: 4px; }
+ /* hàng chỉ số: CHỈ biểu tượng + số (thầy 23/11 bỏ chữ nhãn) */
+ /* SỐ ĐO MẪU (đo 23/11, scratchpad chuan-chu/COT-PHAI.md): hàng chỉ số cao 44, biểu tượng 24–28, số 15 · 700, không nhãn; từ hàng chỉ số tới ô đầu 24 */
+ .tmg-hn-cs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; margin: 0 0 8px; padding: 0; list-style: none; }
+diff --git a/tests/tm-hom-nay-the.test.tsx b/tests/tm-hom-nay-the.test.tsx
+--- a/tests/tm-hom-nay-the.test.tsx
++++ b/tests/tm-hom-nay-the.test.tsx
+@@ -21,7 +21,7 @@
+ import { KHOA_PHIEN_HS, SU_KIEN_HS_DANG_XUAT } from '../src/lib/phien-hoc-sinh'
+ import { _quenTam, DUONG, ghiTam, khoaTam } from '../src/lib/thuong-api'
+ 
+-const doc = (f: string) => readFileSync(f, 'utf8')
++const doc = (f: string) => readFileSync(f, 'utf8').replace(/\r\n/g, '\n')
+ const noop = () => {}
+ const goc = (them: Partial<PropsMotTrang> = {}): PropsMotTrang => ({
+   so: { daLam: 12, muc: 30, chang: 3, soChang: 5 } as PropsMotTrang['so'], dangTai: false, tenBai: 'Ester – Lipid', viec: 'Hiểu · Chặng 3/5', ten: 'Minh Anh',
+@@ -45,6 +45,8 @@
+ const khe = () => document.querySelector<HTMLElement>('[data-khe="tm-hom-nay"]')!
+ /** Ô gắn THẺ ở cột trái, ngay TRÊN nút chặng (thầy 23/11 «chuyển thẻ sang bên trái trước chặng 2») — mảnh ghép tự đặt trước nút chặng. */
+ const oThe = () => document.querySelector<HTMLElement>('.tmg-hn-o-the')
++const matPremium = () => oThe()?.querySelector<HTMLElement>('[data-the-mon-premium]')?.shadowRoot
++const chuMat = () => matPremium()?.textContent?.replace(/\s+/g, ' ').trim() ?? ''
+ // thầy 23/11: ô «Em chọn giao diện nào?» chỉ hiện khi máy chưa nhớ giao diện — các ca chung coi như em đã chọn (ca riêng kiểm ô ấy xoá khoá này)
+ beforeEach(() => { localStorage.setItem('ddh.tm.giaoDien', 'bau-troi') })
+ afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers(); quenBanDo(); _quenTam(); BUOC._quenBuocHn(); localStorage.clear(); document.documentElement.removeAttribute('data-tm-hn'); delete document.documentElement.dataset.mauHs })
+@@ -91,39 +93,37 @@
+ 
+ describe('mảnh ghép vẽ MỘT cột vào khe: hàng chỉ số · thẻ · các ô viền mảnh', () => {
+   const cot = () => khe().querySelector<HTMLElement>('.tmg-hn-cot')!
+-  it('thẻ «Đỗ Đại Học · Môn Hóa» đầy đủ (tên, số thẻ, hạn, bài đã vững, nhãn góc phải của máy chủ); bấm thẻ ⇒ mở Bản đồ', async () => {
++  it('thẻ Hóa premium hiện dữ liệu thật; bấm nút trên mặt thẻ mở Bản đồ', async () => {
+     const goi = mayChu()
+     dungHomNay()
+-    await waitFor(() => expect(oThe()?.querySelector('.dd-the')).toBeTruthy(), { timeout: 3000 })
+-    expect(document.querySelectorAll('.dd-the')).toHaveLength(1) // MỘT thẻ (không vẽ hai bản)
+-    expect(khe().querySelector('.dd-the')).toBeNull() // thẻ không còn ở cột phải
+-    expect(oThe()!.nextElementSibling!.classList.contains('kb-cta')).toBe(true) // ngay TRÊN nút chặng
+-    const the = oThe()!.querySelector('.tmg-hn-the')!
+-    expect(the.getAttribute('role')).toBe('button')
+-    expect(the.getAttribute('tabindex')).toBe('0')
+-    const chu = the.textContent!
+-    for (const can of ['Đỗ Đại Học · Môn Hóa', 'NGUYỄN MINH ANH', 'BÀI ĐÃ VỮNG3/ 6 bài', '12 •••• •••• 0157', 'HIỆU LỰC ĐẾN30/11/2026', 'Học thử 3 ngày']) expect(chu, can).toContain(can)
+-    expect(goi.filter((d) => d === '/hs/the/ban-do')).toHaveLength(1) // bản đồ hỏi MỘT lần, dùng chung với màn Bản đồ
++    await waitFor(() => expect(matPremium()).toBeTruthy(), { timeout: 3000 })
++    expect(document.querySelectorAll('[data-the-mon-premium]')).toHaveLength(1)
++    expect(khe().querySelector('[data-the-mon-premium]')).toBeNull()
++    expect(oThe()!.nextElementSibling!.classList.contains('kb-cta')).toBe(true)
++    const tatMoBanDo = matPremium()!.querySelector<HTMLButtonElement>('button[aria-label="Thẻ Đỗ Đại Học của em. Bấm để mở Bản đồ."]')
++    expect(tatMoBanDo).not.toBeNull()
++    for (const can of ['Hóa', '12', 'NGUYỄN MINH ANH', 'BÀI ĐÃ VỮNG', '30/11/2026', 'Học thử 3 ngày']) expect(chuMat(), can).toContain(can)
++    expect(goi.filter((d) => d === '/hs/the/ban-do')).toHaveLength(1)
+     expect(document.querySelector('.tmg-phu')).toBeNull()
+-    fireEvent.click(the)
++    fireEvent.click(tatMoBanDo!)
+     expect(document.querySelector('.tmg-phu')).not.toBeNull()
+-    act(() => { window.dispatchEvent(new Event('ddh:tm-ban-do-dong')) })
+-    fireEvent.keyDown(the, { key: 'Enter' })
+-    expect(document.querySelector('.tmg-phu')).not.toBeNull() // bàn phím cũng mở được
+-  })
+-  it('thẻ ở Hôm nay KHÔNG còn ô mục tiêu (thầy 23/11 «bỏ mục tiêu đi»); vẫn gọn: không dãy số thẻ (tờ kiểu ẩn khi thẻ ở trong app)', async () => {
++  })
++  it('thẻ premium đã có phiên giữ số hôm nay và cửa vào dây chuyền, không mở ô mục tiêu', async () => {
+     mayChu()
+     dangNhap('T000157')
+     dungHomNay()
+-    await waitFor(() => expect(oThe()?.querySelector('.dd-the')).toBeTruthy(), { timeout: 3000 })
++    await waitFor(() => expect(matPremium()).toBeTruthy(), { timeout: 3000 })
+     expect(oThe()!.querySelector('.dd-mt, .dd-khung')).toBeNull()
+-    expect(oThe()!.querySelector('.dd-the')!.hasAttribute('data-gon')).toBe(true)
++    expect(chuMat()).toContain('12 / 40 câu hôm nay')
++    expect(chuMat()).toContain('/ 40 câu')
++    expect(oThe()!.querySelector('details summary')?.textContent).toBe('Dây chuyền phản ứng')
++    expect(oThe()!.querySelector('.dd-dc [data-tb]')).not.toBeNull()
+   })
+   it('hàng chỉ số gọn: CHỈ biểu tượng + số (thầy 23/11 bỏ chữ nhãn; nhãn còn ở aria-label + title) — Lớp · Chuỗi ngày · Nguyên tử · Bài đã vững; thứ tự cột phải: chỉ số → «Nhiệm vụ hôm nay» → ô bước → Bảng thành tích (thẻ đã sang cột trái)', async () => {
+     mayChu()
+     datTongQuan()
+     dungHomNay()
+-    await waitFor(() => expect(oThe()?.querySelector('.dd-the')).toBeTruthy(), { timeout: 3000 })
++    await waitFor(() => expect(matPremium()).toBeTruthy(), { timeout: 3000 })
+     const cs = [...cot().querySelectorAll('.tmg-hn-cs > li')]
+     expect(cs.map((x) => x.getAttribute('aria-label'))).toEqual(['Lớp 12', 'Chuỗi 5 ngày', '124 nguyên tử hôm nay', 'Bài đã vững 3 trên 6'])
+     expect(cs.map((x) => x.getAttribute('title'))).toEqual(['Lớp', 'Chuỗi ngày', 'Nguyên tử', 'Bài đã vững'])
+@@ -197,9 +197,9 @@
+     dangNhap('T000123')
+     localStorage.setItem('ddh.tm.theKhach', JSON.stringify({ hieuLucDen: new Date(Date.now() + 7 * 3600e3 + 2 * 864e5).toISOString().slice(0, 10) }))
+     dungHomNay()
+-    await waitFor(() => expect(oThe()?.querySelector('.dd-the')).toBeTruthy(), { timeout: 3000 })
+-    expect(oThe()!.querySelector('.dd-the')!.textContent).toContain('TÊN CỦA EM')
+-    expect(oThe()!.querySelector('.dd-the')!.textContent).not.toContain('NGUYỄN MINH ANH')
++    await waitFor(() => expect(matPremium()).toBeTruthy(), { timeout: 3000 })
++    expect(chuMat()).toContain('TÊN CỦA EM')
++    expect(chuMat()).not.toContain('NGUYỄN MINH ANH')
+     const o = screen.getByRole('region', { name: 'Tạo hồ sơ để lưu tiến trình' })
+     expect(o.getAttribute('data-khe')).toBe('tao-ho-so')
+     expect(o.textContent).toContain('Em còn 3 ngày học thử (tính cả hôm nay).')
+@@ -239,7 +239,7 @@
+     cleanup(); _quenTam(); quenBanDo()
+     ghiTam(khoaTam(DUONG.tongQuan, 'tok'), { bat: { giai: false }, thongBao: [] })
+     mayChu(); dungHomNay()
+-    await waitFor(() => expect(oThe()?.querySelector('.dd-the')).toBeTruthy(), { timeout: 3000 })
++    await waitFor(() => expect(matPremium()).toBeTruthy(), { timeout: 3000 })
+     expect(khe().querySelector('.tmg-hn-btt')).toBeNull()
+   })
+   it('bấm ô «Còn N bước tới Kiểm tra cuối bài» ⇒ mở Bản đồ với THẺ CHI TIẾT của bài (sự kiện mang `xem`); bấm ô «Bảng thành tích» ⇒ mở mục Thành tích của thanh trái (thầy 23/11)', async () => {
+@@ -308,14 +308,14 @@
+   it('thẻ có hồ sơ ⇒ không có ô «Tạo hồ sơ»; không hàng liên kết chân trang (app chưa có trang nào để dẫn tới — không bịa đường dẫn)', async () => {
+     mayChu()
+     dungHomNay()
+-    await waitFor(() => expect(oThe()?.querySelector('.dd-the')).toBeTruthy(), { timeout: 3000 })
++    await waitFor(() => expect(matPremium()).toBeTruthy(), { timeout: 3000 })
+     expect(khe().querySelector('[data-khe="tao-ho-so"]')).toBeNull()
+     expect(khe().querySelector('a[href]')).toBeNull()
+   })
+   it('lệnh hỏng ⇒ bỏ đúng phần ấy: `hoc-tiep` hỏng thì không có ô bước; chưa có số cổng thì không mục chuỗi / nguyên tử; Hôm nay không có khe ⇒ không vẽ, không gọi gì', async () => {
+     const goi = mayChu(null)
+     dungHomNay()
+-    await waitFor(() => expect(oThe()?.querySelector('.dd-the')).toBeTruthy(), { timeout: 3000 })
++    await waitFor(() => expect(matPremium()).toBeTruthy(), { timeout: 3000 })
+     await act(async () => { await new Promise((r) => setTimeout(r, 1100)) })
+     expect(goi).toContain('/hs/the/hoc-tiep')
+     expect(khe().querySelector('.tmg-hn-buoc')).toBeNull()
+diff --git a/scripts/check-mau.mjs b/scripts/check-mau.mjs
+--- a/scripts/check-mau.mjs
++++ b/scripts/check-mau.mjs
+@@ -2,7 +2,7 @@
+ // src/styles/tokens.css KHÔNG được có mã màu "#rrggbb" nào trong src/.
+ // Chạy: npm run check:mau — CI cũng chạy, sót là build đỏ.
+ import { readdirSync, readFileSync, statSync } from 'node:fs'
+-import { join, relative } from 'node:path'
++import { join, relative, sep } from 'node:path'
+ import { fileURLToPath } from 'node:url'
+ 
+ // `.pathname` GIỮ NGUYÊN phần trăm mã hoá: kho nằm trong thư mục có dấu cách
+@@ -53,6 +53,12 @@
+   // BẢNG MÀU ĐỒ VẬT trong Tủ đồ của Mol (thầy 30/11 «phụ kiện đặc trưng của Việt Nam tôn vinh dân tộc»): đỏ / vàng cờ Tổ quốc, đỏ khăn quàng, lá nón, đồng
+   // trống đồng… là màu của chính đồ vật, không đổi theo nền; nét + mặt pastel vẫn chỉ biến --tr-*. Đúng một tệp dữ liệu.
+   'tm/mol/mau-do.ts',
++  // Chất liệu foil và hình vẽ trên thẻ có bảng màu cố định theo môn.
++  // Chỉ hai tệp vẽ giữ bảng màu riêng; nút điều khiển dùng token giao diện của app.
++  'tm/the-premium/the-mon-premium.css',
++  'tm/the-premium/hinh-the-premium.ts',
++  // Bảng màu cố định của sân khấu nhận thẻ, giữ tương phản theo ba môn.
++  'tm/the-premium/man-kich-hoat-the.css',
+ ])
+ const HEX = /#[0-9a-fA-F]{3,8}\b/g
+ // bỏ qua: id URL fragment kiểu "#root", tham chiếu React key… — chỉ bắt chuỗi hex thuần
+@@ -63,7 +69,7 @@
+     const p = join(dir, ten)
+     if (statSync(p).isDirectory()) duyet(p)
+     else if (/\.(tsx?|css)$/.test(ten)) {
+-      const rel = relative(ROOT, p)
++      const rel = relative(ROOT, p).split(sep).join('/')
+       if (CHO_PHEP.has(rel)) continue
+       const dong = readFileSync(p, 'utf8').split('\n')
+       dong.forEach((d, i) => {
+diff --git a/src/tm/chao/TaoHoSo.tsx b/src/tm/chao/TaoHoSo.tsx
+--- a/src/tm/chao/TaoHoSo.tsx
++++ b/src/tm/chao/TaoHoSo.tsx
+@@ -4,7 +4,7 @@
+ //   · <MoiTaoHoSo onXong onDeSau />  LỚP PHỦ: lời mời (Mol + lợi ích + dòng nhắc số ngày học thử) → màn TẠO HỒ SƠ: nút ← / X góc trái, tiêu đề lớn «Tạo hồ sơ»
+ //                                    giữa (Mol nhỏ đứng cạnh), ba ô to xếp dọc (họ và tên · số di động · mật khẩu) + giao diện + đồng ý Điều khoản, nút chính
+ //                                    «Tạo hồ sơ» (TẮT tới khi cả bốn hợp lệ; bấm lặp không gửi hai lần), liên kết «Đã có tài khoản? Đăng nhập» (hỏi lại MỘT bước)
+-//                                    → `/hs/the/tao-ho-so` → ăn mừng: Mol nhảy trên bục + THẺ Đỗ Đại Học · Môn Hóa in tên em + «Thẻ của em đã mở».
++//                                    → `/hs/the/tao-ho-so` → hồ sơ đã cất: trình diện Thẻ Đỗ Đại Học + «Thẻ của em đã mở».
+ //                                    Lỗi hiện NGAY DƯỚI Ô: ô em đã gõ rồi rời đi (hoặc lỗi máy chủ có `truong`) — con trỏ vào ô ấy.
+ //   · <OTaoHoSo />                   Ô gọn (cột phải khổ máy tính): «Tạo hồ sơ để lưu tiến trình» + [Tạo hồ sơ] + [Đăng nhập]; bấm mở lớp phủ. Không phải thẻ khách ⇒ không hiện gì.
+ //   · <NhacHocThu />                 Dòng nhắc nhẹ «Còn N ngày học thử — tạo hồ sơ để giữ tiến trình».
+@@ -21,9 +21,8 @@
+ import { BaoLoi, BaoMatMang, IcLui, IcTick, KhungMan, NutChinh, NutChu, useMatMang } from '../phan-chung'
+ import { NutHienMk, ODk } from '../o-dang-ki'
+ import { LOI_CHAN_LUU, ghiTheKhach, laTheKhach, ngayHocThuCon, xoaPhienHs } from '../phien-the'
+-// Thẻ nhập TĨNH (như màn Mở thẻ cũ): mảnh chung `TheDdh` của luồng mở thẻ + các màn học giữ nguyên hình dạng — nhập lười sẽ tách `so-bai` thành một mảnh
+-// mới lọt vào precache (đang ở trần 170 tệp).
+-import TheDdh from '../TheDdh'
++import { khoiThe } from '../the-dem-nguoc'
++import ManKichHoatThe from '../the-premium/ManKichHoatThe'
+ import '../tm.css'
+ import './chao.css'
+ import { DK, HO_SO, MOI, MUNG, O_HO_SO, nhacHocThu } from './chu'
+@@ -171,14 +170,23 @@
+       <NhacHocThu />
+     </div>
+   </KhungMan>
+-  else if (buoc === 'mung' && xong) than = <KhungMan man="mung-ho-so" onGui={() => void gui()} day={<NutChinh>{MUNG.viec}</NutChinh>}>
+-    <div className="tm-chao-giua">
+-      <Mol the="nhay" co={148} />
+-      <h1 className="tm-tieu-lon" id={idTieuDe} ref={tieuDe} tabIndex={-1}>{MUNG.tieuDe}</h1>
+-      <div className="tm-the-cho"><TheDdh ten={xong.hoTen} soThe={xong.the.soThe} nhan="Thẻ năm học" lonNhan="LỚP" lon={xong.lop || '··'} don="" hanNhan="HIỆU LỰC ĐẾN" han={ngayDeDoc(xong.the.hieuLucDen)} /></div>
+-      <p className="tm-phu">{tenGoi(xong.hoTen)} ơi, phần em đã học nằm trong thẻ rồi. Lần sau em đăng nhập bằng số {sdtDeDoc(sdt)}.</p>
++  else if (buoc === 'mung' && xong) than = <div className="tm-man" data-man="mung-ho-so">
++    <div className="tm-than">
++      <div className="tm-chao-giua">
++        <Mol the="nhay" co={96} />
++        <h1 className="tm-tieu-lon" id={idTieuDe} ref={tieuDe} tabIndex={-1}>{MUNG.tieuDe}</h1>
++        <div className="tm-the-cho">
++          <ManKichHoatThe gon duLieu={{
++            mon: 'hoa',
++            ten: xong.hoTen,
++            khoi: khoiThe(xong.lop, xong.the.soThe),
++            han: { nhan: 'Hiệu lực đến', giaTri: ngayDeDoc(xong.the.hieuLucDen) },
++          }} nhanVaoHoc={MUNG.viec} onVaoHoc={() => void gui()} />
++        </div>
++        <p className="tm-phu">{tenGoi(xong.hoTen)} ơi, phần em đã học nằm trong thẻ rồi. Lần sau em đăng nhập bằng số {sdtDeDoc(sdt)}.</p>
++      </div>
+     </div>
+-  </KhungMan>
++  </div>
+   else {
+     const dangNhap = () => (onDangNhap ? onDangNhap() : veDangNhap())
+     than = <form className="tm-man dk-man" data-man="tao-ho-so" onSubmit={(e) => { e.preventDefault(); void gui() }} noValidate>
+diff --git a/src/tm/chao/chao.css b/src/tm/chao/chao.css
+--- a/src/tm/chao/chao.css
++++ b/src/tm/chao/chao.css
+@@ -25,7 +25,7 @@
+ .tm-phu-lop { position: fixed; inset: 0; z-index: 1200; overflow-y: auto; overscroll-behavior: contain; background: var(--tr-nen); text-align: left; }
+ .tm-truong > .tm-nut-chu + small { margin-top: -4px; }
+ /* màn ăn mừng: thẻ của em */
+-.tm-the-cho { width: 100%; max-width: 400px; text-align: left; }
++.tm-the-cho { width: 100%; max-width: 520px; text-align: left; }
+ .tm-man[data-man='mung-ho-so'] .tm-chao-giua { gap: 16px; }
+ 
+ /* ── ô gọn «Tạo hồ sơ để lưu tiến trình» (cột phải khổ máy tính) ── */
+@@ -71,7 +71,6 @@
+   html:not(.may-yeu) .tm-man[data-man='moi-ho-so'] .tm-chao-giua > .tm-nhac { animation-delay: 460ms; }
+   html:not(.may-yeu) .tm-man:is([data-man='moi-ho-so'], [data-man='mung-ho-so']) > .tm-day > * { animation: cd-len var(--cd-cham) var(--cd-ra) 530ms backwards; }
+   html:not(.may-yeu) .tm-man[data-man='moi-ho-so'] > .tm-day > :nth-child(2) { animation-delay: 600ms; }
+-  html:not(.may-yeu) .tm-man[data-man='mung-ho-so'] > .tm-day > * { animation-delay: 760ms; } /* sau lời nhắn (.6 s, chuyen-dong-tm.css) — thẻ là điểm nhấn */
+   @keyframes chao-mol-nay { from { transform: translateY(32px) scale(.55); } }
+ }
+ /* CHỌN GIAO DIỆN ở màn họ tên (thầy 23/11): tiêu đề nhỏ + ô chọn 4 bộ (src/tm/chon-giao-dien.css) + lời nhắc khi chưa chọn */
+diff --git a/src/tm/chuyen-dong-tm.css b/src/tm/chuyen-dong-tm.css
+--- a/src/tm/chuyen-dong-tm.css
++++ b/src/tm/chuyen-dong-tm.css
+@@ -30,8 +30,6 @@
+ 
+   /* ── «Thẻ của em đã mở»: tiêu đề → thẻ trượt vào hơi nghiêng rồi đứng thẳng (lò xo) → MỘT vệt sáng lướt qua mặt thẻ → lời nhắn ── */
+   html:not(.may-yeu) .tm-man[data-man='mung-ho-so'] .tm-chao-giua > .tm-tieu-lon { animation: cd-len var(--cd-cham) var(--cd-ra) var(--cd-dan) backwards; }
+-  html:not(.may-yeu) .tm-man[data-man='mung-ho-so'] .tm-the-cho { animation: cdt-the-vao var(--cd-thuong) var(--cd-nay) calc(3 * var(--cd-dan)) backwards, cd-hien var(--cd-vua) linear calc(3 * var(--cd-dan)) backwards; }
+-  html:not(.may-yeu) .tm-man[data-man='mung-ho-so'] .tm-the-cho .nc-the::after { animation: cdt-the-luot 1.1s var(--cd-vao-ra) .9s both; }
+   html:not(.may-yeu) .tm-man[data-man='mung-ho-so'] .tm-chao-giua > .tm-phu { animation: cd-len var(--cd-cham) var(--cd-ra) .6s backwards; }
+ 
+   /* ── BẢN ĐỒ: chương hiện dàn, lục giác bài nối nhau bật lần lượt; bài đang học «thở» rất nhẹ ── */
+@@ -59,7 +57,5 @@
+ }
+ @keyframes cdt-mol-doi { from { opacity: .5; transform: scale(.9); } }
+ @keyframes cdt-bong { from { transform: scale(.9); } }
+-@keyframes cdt-the-vao { from { transform: translateY(40px) rotate(-4deg) scale(.92); } }
+-@keyframes cdt-the-luot { from { transform: translateX(-120%) skewX(-18deg); } to { transform: translateX(330%) skewX(-18deg); } }
+ @keyframes cdt-tho { 50% { transform: scale(1.045); } }
+ @keyframes cdt-tam-len { from { transform: translateY(56px); } }
+diff --git a/tests/tm-chao-ho-so.test.tsx b/tests/tm-chao-ho-so.test.tsx
+--- a/tests/tm-chao-ho-so.test.tsx
++++ b/tests/tm-chao-ho-so.test.tsx
+@@ -165,15 +165,20 @@
+     expect(localStorage.getItem(KHOA_THE_KHACH)).toBeNull()
+     expect(laTheKhach()).toBe(false)
+     expect(mol()).toBe('nhay')
+-    const the = await waitFor(() => { const t = document.querySelector('.tm-phu-lop .dd-the'); expect(t).not.toBeNull(); return t! })
+-    expect(the.querySelector('.nc-ten')!.textContent).toBe('NGUYỄN MINH ANH')
+-    expect(the.querySelector('.nc-han b')!.textContent).toBe('12/06/2027')
+-    // SỬA CÓ CHỦ ĐÍCH 24/11 (thầy «bỏ hẳn bài đã vững, 0/7 bài»): thẻ có phiên không còn số lớn (trước: «LỚP12»)
+-    expect(the.querySelector('.nc-du-no')).toBeNull()
++    const the = await waitFor(() => {
++      const goc = document.querySelector('[data-the-mon-premium]')?.shadowRoot
++      expect(goc?.querySelector('.front')).toBeTruthy()
++      return goc!
++    })
++    expect(the.querySelector('.front .owner')?.textContent).toBe('NGUYỄN MINH ANH')
++    expect(the.querySelector('.front .expiry-date strong')?.textContent).toBe('12/06/2027')
++    expect(the.querySelector('.front .debt')).toBeNull()
+     expect(document.querySelector('.tm-phu-lop')!.textContent).toContain('Minh Anh ơi, phần em đã học nằm trong thẻ rồi. Lần sau em đăng nhập bằng số 0912 345 678.')
+     expect(document.querySelectorAll('.tm-phu-lop input')).toHaveLength(0)
+-    expect(nutChinh().textContent).toBe('Học tiếp')
+-    fireEvent.click(nutChinh())
++    expect(screen.getByRole('button', { name: 'Học tiếp ngay', exact: true })).toBeTruthy()
++    fireEvent.click(screen.getByRole('button', { name: 'Nhận thẻ', exact: true }))
++    expect(p.onXong).not.toHaveBeenCalled()
++    fireEvent.click(await screen.findByRole('button', { name: 'Học tiếp', exact: true }, { timeout: 2200 }))
+     expect(p.onXong).toHaveBeenCalledWith(XONG)
+     expect(api.taoHoSo).toHaveBeenCalledTimes(1)
+   })
+@@ -398,8 +403,8 @@
+     dienDu()
+     fireEvent.click(nutChinh())
+     await waitFor(() => expect(tieuDe()).toBe('Thẻ của em đã mở'))
+-    expect(screen.queryByRole('complementary')).not.toBeNull() // còn đang ăn mừng: chưa gỡ
+-    fireEvent.click(nutChinh())
++    expect(screen.queryByRole('complementary')).not.toBeNull() // còn ô tới khi em chọn học tiếp
++    fireEvent.click(screen.getByRole('button', { name: 'Học tiếp ngay', exact: true }))
+     expect(onXong).toHaveBeenCalledWith(XONG)
+     expect(screen.queryByRole('complementary')).toBeNull()
+     expect(screen.queryByRole('dialog')).toBeNull()
+diff --git a/vite.config.ts b/vite.config.ts
+--- a/vite.config.ts
++++ b/vite.config.ts
+@@ -417,7 +417,8 @@
+           '**/LuongMoThe-*.{js,css}', '**/no-cau-????????.{js,css}',
+           // 23/11 (bản thương mại): Đo nhanh · Bản đồ · Kiểm tra cuối bài (src/tm/hoc) + thẻ của em + mảnh ghép `gan` — mọi màn đều hỏi máy chủ mới chạy
+           // (không dùng được lúc mất mạng) ⇒ kho chạy-lúc, ngoài precache. `gan-` / `khung-` kèm 8 dấu ? = đúng mã băm (không bắt nhầm `gan-gv-*`, `gan-hs-*`).
+-          '**/{ManDoNhanh,ManBanDo,ManCuoiBai,ThanCau,TheDdh}-*.{js,css}', '**/gan-????????.{js,css}', '**/khung-????????.{js,css}',
++          // Mặt thẻ premium dùng chung giữa luồng xác nhận hồ sơ và màn Hôm nay; cùng nhóm tải theo nhu cầu.
++          '**/{ManDoNhanh,ManBanDo,ManCuoiBai,ThanCau,TheDdh,TheMonPremium}-*.{js,css}', '**/gan-????????.{js,css}', '**/khung-????????.{js,css}',
+           '**/nhac-????????.{js,css}', // 30/11 nhắc Thẻ đầy đủ (src/tm/ban-the/nhac.tsx: ô ở Hôm nay — mảnh gan — + dòng mời sau chặng nạp lười) — cần máy chủ, như gan
+           '**/ManTaoAnh-*.{js,css}', // 30/11 màn Tạo ảnh đại diện (mở từ bút chì ở Hồ sơ, cần máy chủ để lưu) ⇒ kho chạy-lúc
+           '**/anh-dai-dien-*.js', // 30/11 phần hiển thị ảnh đại diện (Hồ sơ, Bảng xếp hạng, ô ảnh ở ray) — nạp lười, cần máy chủ ⇒ kho chạy-lúc
+diff --git a/src/tm/the-premium/chuyen-dong-the.ts b/src/tm/the-premium/chuyen-dong-the.ts
+new file mode 100644
+index 0000000..3c87254
+--- /dev/null
++++ b/src/tm/the-premium/chuyen-dong-the.ts
+@@ -0,0 +1,161 @@
++import { taoTrinhVe, type TinhHieuUng, type ViTri } from './hinh-the-premium'
++import { kep, THOI_LUONG, tuTheLuc } from './nhip-the'
++
++interface TuyChon extends TinhHieuUng {
++  giamChuyenDong: boolean
++}
++
++function gioiHan(value: number, min: number, max: number) {
++  return Math.min(max, Math.max(min, value))
++}
++
++export function ganHieuUngThe(khung: HTMLElement, mat: HTMLElement, canvas: HTMLCanvasElement, banDau: TuyChon) {
++  const ctx = typeof CanvasRenderingContext2D === 'undefined' ? null : canvas.getContext('2d')
++  const paint = ctx ? taoTrinhVe(ctx) : null
++  const media = window.matchMedia?.('(prefers-reduced-motion: reduce)')
++  const dich: ViTri = { x: 0, y: 0 }
++  const hienTai: ViTri = { x: 0, y: 0 }
++  let tuyChon = banDau
++  let giam = false
++  let quetLuc: number | null = null
++  let henQuet: ReturnType<typeof setTimeout> | undefined
++  let frame = 0
++  let rong = 0
++  let cao = 0
++  let conTro: number | null = null
++
++  function ve(luc: number) {
++    frame = 0
++    const dx = dich.x - hienTai.x
++    const dy = dich.y - hienTai.y
++    hienTai.x = Math.abs(dx) < .002 ? dich.x : hienTai.x + dx * .29
++    hienTai.y = Math.abs(dy) < .002 ? dich.y : hienTai.y + dy * .29
++    khung.style.setProperty('--rx', (-hienTai.y * 8).toFixed(2) + 'deg')
++    khung.style.setProperty('--ry', (hienTai.x * 10).toFixed(2) + 'deg')
++    khung.style.setProperty('--light-x', (61 + hienTai.x * 27).toFixed(2) + '%')
++    khung.style.setProperty('--light-y', (39 + hienTai.y * 34).toFixed(2) + '%')
++    khung.style.setProperty('--hue', (hienTai.x * 75 + hienTai.y * 22).toFixed(1) + 'deg')
++    const daQua = quetLuc === null || giam ? THOI_LUONG : luc - quetLuc
++    const tuThe = tuTheLuc(tuyChon.mon, daQua)
++    const vet = kep((daQua - 100) / 590)
++    const doSang = Math.sin(vet * Math.PI) * tuyChon.cuongDo * .74
++    khung.style.setProperty('--rise', (-tuThe.nhac).toFixed(2) + 'px')
++    khung.style.setProperty('--scan-x', (-118 + vet * 238).toFixed(2) + '%')
++    khung.style.setProperty('--scan-alpha', doSang.toFixed(3))
++    paint?.(rong, cao, tuThe, tuyChon, hienTai)
++    if (hienTai.x !== dich.x || hienTai.y !== dich.y || daQua < THOI_LUONG) henVe()
++  }
++
++  function henVe() {
++    if (!frame) frame = requestAnimationFrame(ve)
++  }
++
++  function doMatThe() {
++    if (ctx) {
++      const dpr = Math.min(window.devicePixelRatio || 1, 2)
++      rong = canvas.clientWidth
++      cao = canvas.clientHeight
++      if (rong && cao) {
++        canvas.width = Math.round(rong * dpr)
++        canvas.height = Math.round(cao * dpr)
++        ctx.setTransform(canvas.width / rong, 0, 0, canvas.height / cao, 0, 0)
++        cancelAnimationFrame(frame)
++        ve(performance.now())
++        return
++      }
++    }
++    henVe()
++  }
++
++  function traVeGiua() {
++    conTro = null
++    dich.x = 0
++    dich.y = 0
++    khung.classList.remove('interacting')
++    henVe()
++  }
++
++  function capNhatChuyenDong() {
++    giam = tuyChon.giamChuyenDong || media?.matches === true || document.documentElement.classList.contains('may-yeu')
++    khung.classList.toggle('still', giam)
++    if (giam) {
++      hienTai.x = 0
++      hienTai.y = 0
++      traVeGiua()
++    }
++  }
++
++  function diChuyen(event: PointerEvent) {
++    if (giam || (event.pointerType !== 'mouse' && event.pointerId !== conTro)) return
++    const r = mat.getBoundingClientRect()
++    if (!r.width || !r.height) return
++    dich.x = gioiHan(2 * (event.clientX - r.left) / r.width - 1, -1, 1)
++    dich.y = gioiHan(2 * (event.clientY - r.top) / r.height - 1, -1, 1)
++    khung.classList.add('interacting')
++    henVe()
++  }
++
++  function batDau(event: PointerEvent) {
++    if (event.pointerType !== 'mouse' && conTro === null) conTro = event.pointerId
++    diChuyen(event)
++  }
++
++  function ketThucQuet() {
++    quetLuc = null
++    khung.classList.remove('scanning')
++    henVe()
++  }
++
++  function quetSang(choLat: boolean) {
++    clearTimeout(henQuet)
++    ketThucQuet()
++    const phat = () => {
++      quetLuc = performance.now()
++      khung.classList.add('scanning')
++      henVe()
++      henQuet = setTimeout(ketThucQuet, giam ? 240 : THOI_LUONG + 10)
++    }
++    if (choLat && !giam) henQuet = setTimeout(phat, 510)
++    else phat()
++  }
++
++  function capNhat(moi: TuyChon) {
++    if (moi.mon !== tuyChon.mon || moi.bienThe !== tuyChon.bienThe) {
++      clearTimeout(henQuet)
++      ketThucQuet()
++    }
++    tuyChon = moi
++    khung.style.setProperty('--foil', String(tuyChon.cuongDo))
++    capNhatChuyenDong()
++    henVe()
++  }
++
++  const controller = new AbortController()
++  const nghe = { signal: controller.signal }
++  mat.addEventListener('pointerdown', batDau, nghe)
++  mat.addEventListener('pointermove', diChuyen, nghe)
++  mat.addEventListener('pointerleave', traVeGiua, nghe)
++  mat.addEventListener('pointerup', traVeGiua, nghe)
++  mat.addEventListener('pointercancel', traVeGiua, nghe)
++  media?.addEventListener?.('change', capNhatChuyenDong, nghe)
++  const theoDoiCo = typeof ResizeObserver === 'function' ? new ResizeObserver(doMatThe) : null
++  const theoDoiMayYeu = new MutationObserver(capNhatChuyenDong)
++  theoDoiMayYeu.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
++  if (theoDoiCo) theoDoiCo.observe(canvas)
++  else window.addEventListener('resize', doMatThe, nghe)
++  capNhat(banDau)
++  doMatThe()
++
++  return {
++    capNhat,
++    quetSang,
++    huy() {
++      controller.abort()
++      theoDoiCo?.disconnect()
++      theoDoiMayYeu.disconnect()
++      cancelAnimationFrame(frame)
++      clearTimeout(henQuet)
++      khung.classList.remove('scanning', 'interacting', 'still')
++    },
++  }
++}
+diff --git a/src/tm/the-premium/hinh-the-premium.ts b/src/tm/the-premium/hinh-the-premium.ts
+new file mode 100644
+index 0000000..247b85e
+--- /dev/null
++++ b/src/tm/the-premium/hinh-the-premium.ts
+@@ -0,0 +1,386 @@
++import { kep, motDomSang, type TuTheThe } from './nhip-the'
++
++// Hình 3D chiếu lên mặt thẻ và bắt sáng theo tư thế hiện tại.
++export type MonThe = 'toan' | 'ly' | 'hoa'
++export type BienThe = 'holo' | 'metal' | 'pearl'
++export type ViTri = { x: number; y: number }
++export interface TinhHieuUng {
++  mon: MonThe
++  bienThe: BienThe
++  cuongDo: number
++}
++
++type Diem2D = [number, number]
++type Diem3D = [number, number, number]
++type DiemChieu = [number, number, number, number]
++type PhepChieu = (diem: Diem3D) => DiemChieu
++
++const palettes = {
++  toan: { h: 39, deep: "#48230c", mid: "#cb7331", light: "#ffd789", pale: "#fff1b5" },
++  ly: { h: 200, deep: "#102c70", mid: "#337bea", light: "#8ee8ff", pale: "#e5f9ff" },
++  hoa: { h: 158, deep: "#073c37", mid: "#2ab38c", light: "#88f3c4", pale: "#e8fff2" }
++};
++
++type BangMau = (typeof palettes)[MonThe]
++const tau = Math.PI * 2
++
++export function taoTrinhVe(ctx: CanvasRenderingContext2D) {
++  const toaDo: ViTri = { x: 0, y: 0 }
++  let chatLieu: BienThe = 'holo'
++  let anh = .86
++
++  function stroke(points: Diem2D[], color: string | CanvasGradient, weight: number) {
++    ctx.beginPath();
++    points.forEach(([x, y], index) => {
++      if (index === 0) ctx.moveTo(x, y);
++      else ctx.lineTo(x, y);
++    });
++    ctx.strokeStyle = color;
++    ctx.lineWidth = weight;
++    ctx.stroke();
++  }
++
++  function ellipse(x: number, y: number, rx: number, ry: number, color: string, weight: number, rotation = 0) {
++    ctx.beginPath();
++    ctx.ellipse(x, y, rx, ry, rotation, 0, tau);
++    ctx.strokeStyle = color;
++    ctx.lineWidth = weight;
++    ctx.stroke();
++  }
++
++  function glow(x: number, y: number, radius: number, color: string, opacity: number) {
++    const gradient = ctx.createRadialGradient(x, y, 0, x, y, radius);
++    gradient.addColorStop(0, color);
++    gradient.addColorStop(1, "transparent");
++    ctx.save();
++    ctx.globalAlpha *= opacity;
++    ctx.fillStyle = gradient;
++    ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
++    ctx.restore();
++  }
++
++  function spark(x: number, y: number, radius: number, color: string, opacity = 1) {
++    ctx.save();
++    ctx.globalAlpha *= opacity;
++    ctx.translate(x, y);
++    ctx.beginPath();
++    ctx.moveTo(0, -radius);
++    ctx.quadraticCurveTo(radius * .11, -radius * .13, radius * .73, 0);
++    ctx.quadraticCurveTo(radius * .1, radius * .09, 0, radius);
++    ctx.quadraticCurveTo(-radius * .11, radius * .14, -radius * .73, 0);
++    ctx.quadraticCurveTo(-radius * .1, -radius * .12, 0, -radius);
++    ctx.fillStyle = color;
++    ctx.fill();
++    ctx.restore();
++  }
++
++  function createProjection(x: number, y: number, scale: number, pitch: number, yaw: number): PhepChieu {
++    const sinX = Math.sin(pitch);
++    const cosX = Math.cos(pitch);
++    const sinY = Math.sin(yaw);
++    const cosY = Math.cos(yaw);
++    return ([a, b, c]) => {
++      const side = a * cosY - c * sinY;
++      const depth = a * sinY + c * cosY;
++      const vertical = b * cosX - depth * sinX;
++      const z = b * sinX + depth * cosX;
++      const distance = 3.9 / (3.9 - z);
++      return [x + side * scale * distance, y + vertical * scale * distance, z, distance];
++    };
++  }
++
++  // Platonic solid, with the visible triangles sorted by depth.
++  const phi = (1 + Math.sqrt(5)) / 2;
++  const vertices: Diem3D[] = [
++    [-1, phi, 0], [1, phi, 0], [-1, -phi, 0], [1, -phi, 0],
++    [0, -1, phi], [0, 1, phi], [0, -1, -phi], [0, 1, -phi],
++    [phi, 0, -1], [phi, 0, 1], [-phi, 0, -1], [-phi, 0, 1]
++  ].map(vertex => vertex.map(value => value / Math.hypot(1, phi)) as Diem3D);
++  const facets = [
++    [0,11,5], [0,5,1], [0,1,7], [0,7,10], [0,10,11], [1,5,9], [5,11,4], [11,10,2], [10,7,6], [7,1,8],
++    [3,9,4], [3,4,2], [3,2,6], [3,6,8], [3,8,9], [4,9,5], [2,4,11], [6,2,10], [8,6,7], [9,8,1]
++  ];
++
++  function drawCrystal(project: PhepChieu, palette: BangMau, size: number, tuThe: TuTheThe) {
++    const points = vertices.map(project);
++    const benTrai = Math.min(...points.map(point => point[0]));
++    const chieuNgang = Math.max(...points.map(point => point[0])) - benTrai;
++    const anhCanh = (x: number) => motDomSang(tuThe.vet, (x - benTrai) / chieuNgang, .27) * tuThe.sang * anh;
++    const faces = facets.map(facet => facet.map(index => points[index]));
++    const depth = (face: DiemChieu[]) => face.reduce((sum, point) => sum + point[2], 0);
++    faces.sort((a, b) => depth(a) - depth(b));
++    faces.forEach(([a, b, c], index) => {
++      const z = (a[2] + b[2] + c[2]) / 3;
++      const hue = palette.h + 12 * Math.sin(index * .88 + toaDo.x * 2) + 46 * toaDo.x * anh;
++      const loe = anhCanh((a[0] + b[0] + c[0]) / 3);
++      const light = 27 + z * 19 + 18 * (1 + Math.sin(index * 2.31)) + loe * 18;
++      const gradient = ctx.createLinearGradient(a[0], a[1], c[0], c[1]);
++      gradient.addColorStop(0, "hsl(" + hue + " 78% " + light + "% / .96)");
++      gradient.addColorStop(.45, "hsl(" + (hue + 7) + " 58% " + (light * .58) + "% / .8)");
++      gradient.addColorStop(1, "hsl(" + (hue - 7) + " 76% 19% / .9)");
++      ctx.beginPath();
++      ctx.moveTo(a[0], a[1]);
++      ctx.lineTo(b[0], b[1]);
++      ctx.lineTo(c[0], c[1]);
++      ctx.closePath();
++      ctx.fillStyle = gradient;
++      ctx.fill();
++      ctx.strokeStyle = z > .25 ? palette.light + "9c" : palette.mid + "50";
++      ctx.lineWidth = Math.max(.4, size * .009);
++      ctx.stroke();
++      if (z > .08 && loe > .05) {
++        ctx.save();
++        ctx.globalAlpha = loe;
++        ctx.strokeStyle = palette.pale;
++        ctx.lineWidth = size * .018;
++        ctx.stroke();
++        ctx.restore();
++      }
++    });
++    points.forEach(([x, y, z], index) => {
++      if (z > .38 && index % 2 === 0) {
++        const loe = anhCanh(x);
++        if (loe > .08) glow(x, y, size * .15, palette.light, loe * .64);
++        spark(x, y, size * (.062 + .19 * loe) * anh, palette.pale, .88);
++      }
++    });
++  }
++
++  const magnetCurve = Array.from({ length: 37 }, (_, index): Diem3D => {
++    const angle = (index / 36) * Math.PI;
++    return [Math.cos(angle) * .64, Math.sin(angle) * .63 - .27, .02];
++  });
++  const fieldCurves = Array.from({ length: 9 }, (_, index) => {
++    const spread = index / 8;
++    return Array.from({ length: 39 }, (_, step): Diem3D => {
++      const angle = (step / 38) * Math.PI;
++      return [Math.cos(angle) * (.63 + .03 * spread), -.36 - Math.sin(angle) * (.21 + .60 * spread), Math.sin(angle) * (spread - .47) * .76];
++    });
++  });
++
++  function drawMagnet(project: PhepChieu, palette: BangMau, size: number, tuThe: TuTheThe) {
++    fieldCurves.forEach((curve, index) => {
++      const path: Diem2D[] = curve.map(point => {
++        const [x, y] = project(point);
++        return [x, y];
++      });
++      stroke(path, palette.light + (index % 2 === 0 ? "6a" : "3a"), Math.max(.55, size * .012));
++      if (index % 2 === 0) {
++        const particleAt = (index * 7 + Math.round(toaDo.x * 7) + path.length) % path.length;
++        const [x, y] = path[particleAt];
++        spark(x, y, size * .024 * anh, palette.pale, .77);
++        const loe = tuThe.sang * anh;
++        if (loe > .08) {
++          const vet = kep(tuThe.vet * 1.1 - index * .012);
++          const viTri = vet * (path.length - 1);
++          const dau = Math.floor(viTri);
++          const [aX, aY] = path[dau];
++          const [bX, bY] = path[Math.min(dau + 1, path.length - 1)];
++          const t = viTri - dau;
++          const xDau = aX + (bX - aX) * t;
++          const yDau = aY + (bY - aY) * t;
++          const duoi = path.slice(Math.max(0, dau - 7), dau + 1);
++          duoi.push([xDau, yDau]);
++          ctx.save();
++          ctx.globalAlpha = loe;
++          ctx.lineCap = "round";
++          stroke(duoi, palette.light, size * .033);
++          stroke(duoi, palette.pale, size * .014);
++          glow(xDau, yDau, size * .12, palette.light, .56);
++          spark(xDau, yDau, size * .062, palette.pale);
++          ctx.restore();
++        }
++      }
++    });
++    const body: Diem3D[] = [[.64, -.51, .02], ...magnetCurve, [-.64, -.51, .02]];
++    const outline = body.map(project);
++    ctx.save();
++    ctx.lineCap = "round";
++    ctx.lineJoin = "round";
++    stroke(outline.map(([x, y]) => [x + size * .065, y + size * .09]), "#060e25", size * .31);
++    const gradient = ctx.createLinearGradient(outline[0][0], outline[0][1], outline[0][0] - size * .3, outline[0][1] + size * .85);
++    gradient.addColorStop(0, palette.pale);
++    gradient.addColorStop(.19, palette.light);
++    gradient.addColorStop(.43, "#426fb9");
++    gradient.addColorStop(.74, "#152c56");
++    gradient.addColorStop(1, "#8baddb");
++    stroke(outline.map(([x, y]) => [x, y]), palette.deep, size * .33);
++    stroke(outline.map(([x, y]) => [x, y]), gradient, size * .26);
++    stroke(outline.map(([x, y]) => [x - size * .025, y - size * .045]), "#e7faff71", size * .025);
++    const caps = [[outline[0], outline[1]], [outline[outline.length - 1], outline[outline.length - 2]]];
++    caps.forEach(([a, b], i) => {
++      stroke([[a[0], a[1]], [b[0], b[1]]], i === 0 ? "#4b91ff" : "#7554d7", size * .245);
++      stroke([[a[0] - size * .052, a[1]], [b[0] - size * .052, b[1]]], "#deedff86", size * .035);
++      const loe = motDomSang(tuThe.vet, i, .24) * tuThe.sang * anh;
++      if (loe > .06) glow(a[0], a[1], size * .20, palette.light, loe * .82);
++      spark(a[0], a[1] - size * .05, size * (.06 + .16 * loe) * anh, palette.pale);
++    });
++    ctx.restore();
++  }
++
++  // Ethanol silhouette: C—C—O, with terminal and side hydrogen atoms.
++  const atoms = [
++    [-.42, .11, .20, .27, 0], [.09, -.22, -.1, .28, 0], [.62, .08, .14, .24, 1],
++    [-.80, -.13, -.1, .13, 2], [-.35, .62, .28, .15, 2], [-.49, -.05, .70, .14, 2],
++    [.11, -.77, -.15, .14, 2], [.2, -.19, -.61, .15, 2], [.91, -.14, .17, .14, 2]
++  ];
++  const bonds = [[0, 1], [1, 2], [0, 3], [0, 4], [0, 5], [1, 6], [1, 7], [2, 8]];
++  const mocLienKet = [.14, .35, .42, .48, .54, .65, .74, .86];
++  const mocQuaCau = [.10, .27, .47, .50, .56, .62, .73, .82, .94];
++
++  function drawMolecule(project: PhepChieu, palette: BangMau, size: number, tuThe: TuTheThe) {
++    const points = atoms.map(([x, y, z, radius, kind], index) => ({ point: project([x, y, z]), radius, kind, moc: mocQuaCau[index] }));
++    type Manh = { z: number; atom: (typeof points)[number] } | { z: number; a: DiemChieu; b: DiemChieu; moc: number };
++    const parts: Manh[] = points.map(atom => ({ z: atom.point[2] + .09, atom }));
++    bonds.forEach(([from, to], index) => {
++      const a = points[from].point;
++      const b = points[to].point;
++      parts.push({ z: (a[2] + b[2]) / 2, a, b, moc: mocLienKet[index] });
++    });
++    parts.sort((a, b) => a.z - b.z);
++    ctx.lineCap = "round";
++    parts.forEach(part => {
++      if ('a' in part) {
++        const { a, b } = part;
++        const gradient = ctx.createLinearGradient(a[0], a[1], b[0], b[1]);
++        gradient.addColorStop(0, palette.deep);
++        gradient.addColorStop(.48, palette.light);
++        gradient.addColorStop(1, palette.mid);
++        stroke([[a[0], a[1]], [b[0], b[1]]], palette.deep, size * .101);
++        stroke([[a[0], a[1]], [b[0], b[1]]], gradient, size * .079);
++        stroke([[a[0], a[1] - size * .021], [b[0], b[1] - size * .021]], "#ffffff85", size * .012);
++        const loe = motDomSang(tuThe.vet, part.moc, .20) * tuThe.sang * anh;
++        if (loe > .05) {
++          ctx.save();
++          ctx.globalAlpha = loe;
++          stroke([[a[0], a[1]], [b[0], b[1]]], palette.light, size * .12);
++          stroke([[a[0], a[1]], [b[0], b[1]]], palette.pale, size * .026);
++          ctx.restore();
++        }
++        return;
++      }
++      const { point: [x, y, z, distance], radius, kind, moc } = part.atom;
++      const r = radius * size * distance;
++      const hue = palette.h + (kind === 1 ? 127 : kind === 2 ? 25 : 0) + toaDo.x * 40 * anh;
++      const lit = kind === 2 ? 59 : 40;
++      const shine = x - r * (.39 - toaDo.x * .31);
++      const shineY = y - r * (.42 - toaDo.y * .28);
++      const glass = ctx.createRadialGradient(shine, shineY, r * .02, x, y, r * 1.07);
++      glass.addColorStop(0, "#fefff9");
++      glass.addColorStop(.09, "hsl(" + hue + " 91% 84%)");
++      glass.addColorStop(.29, "hsl(" + (hue + 12) + " 68% " + (lit + 16) + "%)");
++      glass.addColorStop(.67, "hsl(" + hue + " 69% " + (lit - 12) + "%)");
++      glass.addColorStop(.85, "hsl(" + (hue + 17) + " 68% 18%)");
++      glass.addColorStop(1, "hsl(" + (hue + 28) + " 85% 60%)");
++      ctx.beginPath();
++      ctx.arc(x, y, r, 0, tau);
++      ctx.fillStyle = glass;
++      ctx.fill();
++      ellipse(x, y, r - .35, r - .35, palette.pale + "9c", Math.max(.55, r * .027));
++      const reflection = Array.from({length: 15}, (_, i): Diem2D => {
++        const angle = .02 + i * .097;
++        return [x + r * Math.cos(angle) * .83, y + r * Math.sin(angle) * .79];
++      });
++      stroke(reflection, "hsl(" + (hue + 61) + " 95% 82% / .64)", Math.max(.65, r * .071));
++      const loe = motDomSang(tuThe.vet, moc, .23) * tuThe.sang * anh;
++      if (loe > .06) {
++        glow(shine, shineY, r * 1.4, palette.light, loe * .67);
++        ellipse(x, y, r, r, palette.pale, r * .055 * loe);
++      }
++      if (kind !== 2 || z > .24) {
++        spark(shine, shineY, r * (.28 + loe * .68) * anh, "#fffdf3", .9);
++      }
++    });
++  }
++
++  function drawMedallion(x: number, y: number, size: number, palette: BangMau) {
++    const metal = ctx.createLinearGradient(x - size, y - size, x + size, y + size);
++    metal.addColorStop(0, "#1d1921");
++    metal.addColorStop(.36, palette.mid);
++    metal.addColorStop(.48, palette.pale);
++    metal.addColorStop(.63, palette.deep);
++    metal.addColorStop(.84, palette.light);
++    metal.addColorStop(1, "#24202a");
++    ctx.beginPath();
++    ctx.arc(x, y, size * 1.22, 0, tau);
++    ctx.fillStyle = metal;
++    ctx.fill();
++    ctx.beginPath();
++    ctx.arc(x, y, size * 1.14, 0, tau);
++    ctx.fillStyle = "#14171d";
++    ctx.fill();
++    for (let i = 0; i < 13; i++) {
++      const r = size * (.82 + i * .025);
++      ellipse(x, y, r, r, i % 2 === 0 ? "#f6eff01e" : "#09090698", Math.max(.5, size * .012));
++    }
++    for (let i = 0; i < 72; i++) {
++      const angle = (i / 72) * tau;
++      const tip = size * (i % 6 === 0 ? 1.07 : 1.095);
++      const edge = size * 1.126;
++      const points: Diem2D[] = [[x + Math.cos(angle) * tip, y + Math.sin(angle) * tip],
++        [x + Math.cos(angle) * edge, y + Math.sin(angle) * edge]];
++      stroke(points, i % 6 === 0 ? palette.pale : palette.mid + "83", Math.max(.45, size * .012));
++    }
++    ellipse(x, y, size * 1.194, size * 1.194, "#ffffff72", 1);
++  }
++
++  function drawOrbit(x: number, y: number, size: number, palette: BangMau, pulse: number) {
++    const count = chatLieu === "pearl" ? 31 : chatLieu === "holo" ? 41 : 12;
++    for (let i = 0; i < count; i++) {
++      const spin = i * 2.39996 + toaDo.x * .17;
++      const distance = size * (.83 + ((i * 13) % 31) / 39 + pulse * .12);
++      const a = x + Math.sin(spin) * distance;
++      const b = y + Math.cos(spin) * distance * .73;
++      const alpha = anh * (.29 + (i % 4) * .16);
++      ctx.save();
++      ctx.globalAlpha = alpha;
++      const glint = chatLieu === "pearl" ? palette.mid : palette.pale;
++      if (i % 7 === 1) {
++        glow(a, b, size * .128, palette.light, .38);
++        spark(a, b, size * (.05 + pulse * .095), glint);
++      } else {
++        ctx.beginPath();
++        ctx.arc(a, b, .45 + i % 3 * .44, 0, tau);
++        ctx.fillStyle = glint;
++        ctx.fill();
++      }
++      ctx.restore();
++    }
++  }
++
++  return (width: number, height: number, tuThe: TuTheThe, options: TinhHieuUng, current: ViTri) => {
++    const { mon: subject, bienThe: style, cuongDo: strength } = options;
++    toaDo.x = current.x;
++    toaDo.y = current.y;
++    chatLieu = style;
++    anh = strength;
++    if (!width || !height) return;
++    ctx.clearRect(0, 0, width, height);
++    const palette = palettes[subject];
++    const isMetal = style === "metal";
++    const isPearl = style === "pearl";
++    const x = width * (isMetal ? .76 : .735) + current.x * width * .026;
++    const y = height * (isPearl ? .42 : isMetal ? .452 : .475) + current.y * height * .038;
++    const size = height * (isMetal ? .275 : isPearl ? .325 : .35);
++    glow(x, y, size * 1.6, isPearl ? "#f9fff3" : palette.mid, isPearl ? .85 : .24 + tuThe.sang * anh * .11);
++    drawOrbit(x, y, size * .94, palette, tuThe.sang * .61);
++    if (isMetal) {
++      drawMedallion(x, y, size, palette);
++    } else {
++      const orbitColor = isPearl ? palette.mid + "4c" : palette.light + "68";
++      const rotation = -.38 + current.x * .23;
++      ellipse(x, y, size * 1.58, size * .42, orbitColor, .88, rotation);
++      ellipse(x, y, size * 1.42, size * .58, orbitColor, .54, rotation - .13);
++    }
++    const parallax = isMetal ? .45 : .73;
++    const doNghieng = .19 + current.y * parallax;
++    const gocXoay = -.24 + current.x * parallax + tuThe.xoay * (isMetal ? .72 : 1);
++    const coHinh = size * tuThe.co;
++    const project = createProjection(x, y - tuThe.nhac * .64, coHinh * (isMetal ? .86 : 1), doNghieng, gocXoay);
++    ctx.save();
++    if (subject === "toan") drawCrystal(project, palette, coHinh, tuThe);
++    if (subject === "ly") drawMagnet(project, palette, coHinh, tuThe);
++    if (subject === "hoa") drawMolecule(project, palette, coHinh, tuThe);
++    ctx.restore();
++  }
++}
+diff --git a/src/tm/the-premium/man-kich-hoat-the.css b/src/tm/the-premium/man-kich-hoat-the.css
+new file mode 100644
+index 0000000..78ddddc
+--- /dev/null
++++ b/src/tm/the-premium/man-kich-hoat-the.css
+@@ -0,0 +1,228 @@
++.kh-the {
++  --kht-ink: #eef9f6;
++  --kht-muted: #a9bdbb;
++  --kht-light: #9dffdf;
++  --kht-color: #39bf9d;
++  --kht-shadow: #123f37;
++  --kht-dark: #0a1719;
++  --kht-button-ink: #0b2019;
++  --kht-ms: 1180ms;
++  position: relative;
++  display: grid;
++  grid-template: 'dau canh' 1fr 'nut canh' 1fr / minmax(215px, .8fr) minmax(0, 1.36fr);
++  gap: 24px 36px;
++  align-items: start;
++  width: 100%;
++  min-width: 0;
++  padding: clamp(20px, 4.3vw, 48px);
++  border: 1px solid color-mix(in srgb, var(--kht-color) 28%, var(--kht-dark));
++  border-radius: 26px;
++  box-sizing: border-box;
++  overflow: hidden;
++  text-align: left;
++  color: var(--kht-ink);
++  background: radial-gradient(ellipse at 83% 45%, var(--kht-shadow), transparent 58%), var(--kht-dark);
++}
++.kh-the *, .kh-the *::before, .kh-the *::after { box-sizing: border-box; }
++.kh-the[data-mon='toan'] { --kht-light: #ffe2a5; --kht-color: #d29a4c; --kht-shadow: #432b19; --kht-dark: #181312; --kht-button-ink: #2a1e0b; }
++.kh-the[data-mon='ly'] { --kht-light: #bbdfff; --kht-color: #57a4ff; --kht-shadow: #183657; --kht-dark: #0c1524; --kht-button-ink: #10253d; }
++.kh-the-title { grid-area: dau; align-self: end; }
++.kh-the-title h1 {
++  margin: 0;
++  color: var(--kht-ink);
++  font: 720 clamp(33px, 5.1vw, 73px)/1.02 "Segoe UI", system-ui, sans-serif;
++  letter-spacing: -.065em;
++}
++.kh-the-title h1 span { display: block; color: var(--kht-light); }
++.kh-the-actions { grid-area: nut; display: grid; gap: 10px; justify-items: start; align-items: start; }
++.kh-the-status {
++  max-width: 32ch; min-height: 3em; margin: 0 0 3px;
++  color: var(--kht-muted); font-size: 14px; line-height: 1.5;
++}
++.kh-the-actions button {
++  min-height: 46px; padding: 10px 20px;
++  border-radius: 12px; font: inherit; font-size: 14px; font-weight: 720;
++  touch-action: manipulation; cursor: pointer;
++}
++.kh-the-actions button:focus-visible { outline: 2px solid var(--kht-light); outline-offset: 4px; }
++.kh-the-hanh-dong {
++  display: inline-flex; align-items: center; justify-content: center; gap: 17px;
++  min-width: 159px; color: var(--kht-button-ink); background: var(--kht-light);
++  border: 1px solid var(--kht-light); box-shadow: 0 6px 22px color-mix(in srgb, var(--kht-color) 18%, transparent);
++}
++.kh-the-hanh-dong:not(:disabled):hover { filter: brightness(1.08); }
++.kh-the-hanh-dong span { font-size: 17px; line-height: 1; }
++.kh-the-hanh-dong:disabled { cursor: progress; background: var(--kht-shadow); color: var(--kht-ink); }
++.kh-the-di-ngay { color: var(--kht-ink); border: 1px solid transparent; background: transparent; }
++.kh-the-di-ngay:hover { color: var(--kht-light); text-decoration: underline; }
++.kh-the-stage {
++  grid-area: canh;
++  position: relative;
++  isolation: isolate;
++  height: clamp(356px, 43vw, 460px);
++  width: 100%;
++  min-width: 0;
++  overflow: hidden;
++  border-radius: 21px;
++  border: 1px solid color-mix(in srgb, var(--kht-color) 24%, transparent);
++  background:
++    radial-gradient(ellipse at 50% 65%, color-mix(in srgb, var(--kht-color) 14%, transparent), transparent 63%),
++    radial-gradient(ellipse at 57% 16%, color-mix(in srgb, var(--kht-shadow) 70%, transparent), transparent 76%),
++    #071015;
++  perspective: 800px;
++}
++.kh-the-grid {
++  position: absolute; inset: 43% -32% -70%; pointer-events: none; z-index: -1;
++  transform-origin: center top;
++  transform: rotateX(53deg);
++  background:
++    repeating-linear-gradient(90deg, color-mix(in srgb, var(--kht-color) 25%, transparent) 0 1px, transparent 1px 44px),
++    repeating-linear-gradient(0deg, color-mix(in srgb, var(--kht-color) 25%, transparent) 0 1px, transparent 1px 34px);
++  mask-image: radial-gradient(ellipse at 50% 28%, black 0%, #0009 33%, transparent 73%);
++}
++.kh-the-portal {
++  position: absolute; top: 45%; left: 50%; width: 76%; aspect-ratio: 1;
++  transform: translate(-50%, -50%); opacity: .63; pointer-events: none; z-index: -1;
++}
++.kh-the-portal i {
++  position: absolute; inset: 7%; border: 1px solid color-mix(in srgb, var(--kht-light) 28%, transparent);
++  border-radius: 50%;
++}
++.kh-the-portal i:nth-child(2) { inset: 15%; border-style: dashed; opacity: .52; }
++.kh-the-portal i:nth-child(3) { inset: 1%; border-color: color-mix(in srgb, var(--kht-light) 13%, transparent); }
++.kh-the-grip {
++  position: absolute; z-index: 3; top: 12%; left: 50%;
++  width: min(76%, 405px);
++  transform: translate(-50%, 0) translate(var(--kht-drag-x), var(--kht-drag-y));
++  transition: transform .21s cubic-bezier(.2,.72,.24,1);
++  touch-action: none;
++  user-select: none;
++  -webkit-user-select: none;
++}
++.kh-the[data-buoc='cho'] .kh-the-grip { cursor: grab; }
++.kh-the .kh-the-grip[data-keo] { cursor: grabbing; transition: none; }
++.kh-the-reader {
++  position: absolute;
++  z-index: 2;
++  width: min(77%, 411px);
++  height: 16%;
++  left: 50%; bottom: 12%;
++  transform: translateX(-50%);
++}
++.kh-the-reader-base, .kh-the-reader-top { position: absolute; inset: 0; }
++.kh-the-reader-base {
++  inset: 22% 0 0;
++  border-radius: 14px 14px 18px 18px;
++  background: linear-gradient(180deg,#1c2930 0,#0a1319 38%,#18252e 72%,#0a1118 99%);
++  box-shadow: inset 0 1px 0 #d2eeff50, inset 0 -2px 0 #000a, 0 15px 22px #0009;
++  clip-path: polygon(8% 0,92% 0,100% 48%,97% 88%,91% 100%,9% 100%,3% 88%,0 48%);
++}
++.kh-the-reader-top {
++  inset: 1% 0 21%;
++  border-top: 1px solid #d7feff6b;
++  background:
++    linear-gradient(130deg, #e9ffff3c 4%, transparent 33%, #e8ffff20 60%, transparent 76%),
++    linear-gradient(180deg, #2a414e, #12242d 74%, #253640);
++  clip-path: polygon(10% 0,90% 0,100% 71%,94% 96%,6% 96%,0 71%);
++}
++.kh-the-reader-slot {
++  position: absolute; inset: 27% 12% auto; height: 9%; border-radius: 99px;
++  background: #03090c;
++  box-shadow: inset 0 2px 1px #0009, 0 .8px 0 #bedada8a, 0 0 10px var(--kht-shadow);
++  transition: box-shadow .18s;
++}
++.kh-the-reader-led {
++  position: absolute; left: 50%; bottom: 22%; transform: translateX(-50%);
++  width: 22px; height: 2px; border-radius: 2px;
++  background: var(--kht-color); box-shadow: 0 0 8px var(--kht-color);
++}
++.kh-the-stage[data-gan] .kh-the-reader-slot, .kh-the[data-buoc='xong'] .kh-the-reader-slot {
++  background: var(--kht-light);
++  box-shadow: 0 0 8px var(--kht-light), 0 0 24px var(--kht-color);
++}
++.kh-the[data-buoc='xong'] .kh-the-portal { opacity: .9; }
++.kh-the-flare {
++  z-index: 4; pointer-events: none; position: absolute; left: 50%; top: 74%;
++  width: 71%; height: 30%; opacity: 0;
++  transform: translate(-50%, -50%) scale(.52, .3);
++  background: radial-gradient(ellipse, var(--kht-light) 0%, color-mix(in srgb, var(--kht-color) 63%, transparent) 23%, transparent 66%);
++  mix-blend-mode: screen;
++}
++.kh-the-sparks { z-index: 5; position: absolute; top: 74%; left: 50%; pointer-events: none; }
++.kh-the-sparks i {
++  position: absolute; width: 8px; aspect-ratio: 1; opacity: 0;
++  transform: rotate(var(--kht-goc)) translateX(0) rotate(45deg);
++  border-radius: 65% 0 65% 0;
++  background: var(--kht-light); box-shadow: 0 0 12px var(--kht-light);
++}
++.kh-the-sparks i:nth-child(even) { width: 5px; }
++.kh-the[data-buoc='quet'] .kh-the-grip { animation: kht-ve-dau-doc var(--kht-ms) cubic-bezier(.3,.16,.28,1) both; transition: none; }
++.kh-the[data-buoc='quet'] .kh-the-portal { animation: kht-mo-cong var(--kht-ms) ease-out both; }
++.kh-the[data-buoc='quet'] .kh-the-reader-slot { animation: kht-doc-sang var(--kht-ms) ease-out both; }
++.kh-the[data-buoc='quet'] .kh-the-flare { animation: kht-loe var(--kht-ms) ease-out both; }
++.kh-the[data-buoc='quet'] .kh-the-sparks i { animation: kht-hat-sang var(--kht-ms) ease-out both; }
++@keyframes kht-ve-dau-doc {
++  0% { transform: translate(-50%,0) translate(var(--kht-drag-x),var(--kht-drag-y)); }
++  30% { transform: translate(-50%,36%) scale(.9) rotateX(18deg); }
++  38% { transform: translate(-50%,38%) scale(.91) rotateX(16deg); }
++  54% { transform: translate(-50%,21%) scale(.97) rotateX(8deg); }
++  77% { transform: translate(-50%,-4%) scale(1.022) rotateX(-3deg); }
++  100% { transform: translate(-50%,0); }
++}
++@keyframes kht-mo-cong {
++  0%, 28% { opacity: .63; transform: translate(-50%,-50%) scale(1); }
++  55% { opacity: 1; transform: translate(-50%,-50%) scale(1.17); }
++  100% { opacity: .9; transform: translate(-50%,-50%) scale(1); }
++}
++@keyframes kht-doc-sang {
++  0%, 26% { background: #03090c; }
++  34%, 60% { background: var(--kht-light); box-shadow: 0 0 9px var(--kht-light), 0 0 25px var(--kht-color); }
++  100% { background: var(--kht-light); box-shadow: 0 0 8px var(--kht-light), 0 0 24px var(--kht-color); }
++}
++@keyframes kht-loe {
++  0%, 27% { opacity: 0; }
++  35% { opacity: .91; transform: translate(-50%,-50%) scale(1,.62); }
++  65%, 100% { opacity: 0; transform: translate(-50%,-50%) scale(1.41,1.5); }
++}
++@keyframes kht-hat-sang {
++  0%, 32% { opacity: 0; }
++  39% { opacity: .89; }
++  69%, 100% { opacity: 0; transform: rotate(var(--kht-goc)) translateX(clamp(54px,12vw,132px)) rotate(75deg) scale(.48); }
++}
++.kh-the[data-buoc='xong'] .kh-the-actions button { margin-bottom: 1px; }
++.kh-the[data-gon] {
++  --premium-min-height: 148px;
++  grid-template: 'canh' auto 'nut' auto / minmax(0,1fr);
++  max-width: 472px;
++  gap: 12px;
++  padding: 12px;
++  border-radius: 19px;
++}
++.kh-the[data-gon] .kh-the-stage { height: clamp(264px, 67vw, 310px); border-radius: 14px; }
++.kh-the[data-gon] .kh-the-grip { top: 9%; width: min(87%, 320px); }
++.kh-the[data-gon] .kh-the-actions { justify-items: center; gap: 5px; }
++.kh-the[data-gon] .kh-the-status { min-height: 1.5em; max-width: none; margin: 0; text-align: center; }
++.kh-the[data-gon] .kh-the-actions button { min-height: 44px; }
++@media (max-width: 720px) {
++  .kh-the:not([data-gon]) {
++    grid-template: 'dau' auto 'canh' auto 'nut' auto / minmax(0,1fr);
++    gap: 13px;
++    padding: 12px;
++    border-radius: 19px;
++  }
++  .kh-the:not([data-gon]) .kh-the-title { padding: 4px 5px; }
++  .kh-the-title h1 { font-size: clamp(30px,6.4vw,49px); }
++  .kh-the-title h1 span { display: inline; }
++  .kh-the-stage { height: clamp(260px, 82vw, 360px); border-radius: 14px; }
++  .kh-the:not([data-gon]) .kh-the-actions { padding: 1px 5px; gap: 8px; }
++  .kh-the:not([data-gon]) .kh-the-status { min-height: 0; max-width: none; }
++}
++@media (max-width: 370px) {
++  .kh-the[data-gon] { padding: 8px; }
++  .kh-the-grip { top: 14%; }
++}
++@media (prefers-reduced-motion: reduce) {
++  .kh-the .kh-the-grip, .kh-the .kh-the-reader-slot { transition: none; }
++  .kh-the[data-buoc='quet'] :is(.kh-the-grip, .kh-the-portal, .kh-the-reader-slot, .kh-the-flare, .kh-the-sparks i) { animation: none; }
++}
++.kh-the[data-tinh] .kh-the-grip, .kh-the[data-tinh] .kh-the-reader-slot { transition: none; }
+diff --git a/src/tm/the-premium/ManKichHoatThe.tsx b/src/tm/the-premium/ManKichHoatThe.tsx
+new file mode 100644
+index 0000000..f82ac11
+--- /dev/null
++++ b/src/tm/the-premium/ManKichHoatThe.tsx
+@@ -0,0 +1,160 @@
++import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
++import TheMonPremium, { type BienThe, type DuLieuTheMon } from './TheMonPremium'
++import './man-kich-hoat-the.css'
++
++interface PropsManKichHoatThe {
++  duLieu: DuLieuTheMon
++  bienThe?: BienThe
++  gon?: boolean
++  onVaoHoc: () => void
++  nhanVaoHoc?: string
++}
++
++type Buoc = 'cho' | 'quet' | 'xong'
++type Diem = { x: number; y: number }
++type LuotKeo = Diem & { id: number }
++const GIUA: Diem = { x: 0, y: 0 }
++const CANH_DOC_MS = 1180
++const BAT_SANG_MS = 385
++const TEN_MON = { toan: 'Toán', ly: 'Lý', hoa: 'Hóa' }
++const LOI_HUONG_DAN = 'Kéo thẻ xuống đầu đọc hoặc bấm Nhận thẻ.'
++const GOC_SANG = [-161, -132, -103, -77, -53, -28, 3, 159]
++
++function gioiHan(so: number, min: number, max: number) {
++  return Math.min(max, Math.max(min, so))
++}
++
++function giamChuyenDong() {
++  return document.documentElement.classList.contains('may-yeu') ||
++    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
++}
++
++export default function ManKichHoatThe({ duLieu, bienThe = 'holo', gon = false, onVaoHoc, nhanVaoHoc = 'Vào học' }: PropsManKichHoatThe) {
++  const [buoc, setBuoc] = useState<Buoc>('cho')
++  const [viTri, setViTri] = useState<Diem>(GIUA)
++  const [keo, setKeo] = useState(false)
++  const [gan, setGan] = useState(false)
++  const [lanQuet, setLanQuet] = useState(0)
++  const [yen, setYen] = useState(false)
++  const dauDoc = useRef<HTMLDivElement>(null)
++  const khoangKeo = useRef<HTMLDivElement>(null)
++  const hanhDong = useRef<HTMLButtonElement>(null)
++  const diemKeo = useRef<LuotKeo | null>(null)
++  const daNhan = useRef(false)
++  const daVaoHoc = useRef(false)
++  const traTieuDiem = useRef(false)
++  const henDoc = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
++  const henSang = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
++
++  useEffect(() => () => {
++    clearTimeout(henDoc.current)
++    clearTimeout(henSang.current)
++  }, [])
++
++  useLayoutEffect(() => {
++    if (buoc === 'xong' && traTieuDiem.current) hanhDong.current?.focus({ preventScroll: true })
++  }, [buoc])
++
++  function vaoHoc() {
++    if (daVaoHoc.current) return
++    daVaoHoc.current = true
++    clearTimeout(henDoc.current)
++    clearTimeout(henSang.current)
++    onVaoHoc()
++  }
++
++  function nhanThe(bangNut: boolean) {
++    if (daNhan.current || daVaoHoc.current) return
++    daNhan.current = true
++    traTieuDiem.current = bangNut
++    const tinh = giamChuyenDong()
++    setYen(tinh)
++    if (tinh) {
++      setViTri(GIUA)
++      setBuoc('xong')
++      return
++    }
++    setBuoc('quet')
++    henSang.current = setTimeout(() => setLanQuet(1), BAT_SANG_MS)
++    henDoc.current = setTimeout(() => {
++      setViTri(GIUA)
++      setBuoc('xong')
++    }, CANH_DOC_MS)
++  }
++
++  function oGanDauDoc(x: number, y: number) {
++    const r = dauDoc.current?.getBoundingClientRect()
++    return !!r && x >= r.left - 12 && x <= r.right + 12 && y >= r.top - 20 && y <= r.bottom + 42
++  }
++
++  function batDau(event: PointerEvent<HTMLDivElement>) {
++    if (buoc !== 'cho' || diemKeo.current || !event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return
++    diemKeo.current = { x: event.clientX, y: event.clientY, id: event.pointerId }
++    event.currentTarget.setPointerCapture(event.pointerId)
++    setKeo(true)
++  }
++
++  function dangKeo(event: PointerEvent<HTMLDivElement>) {
++    const tu = diemKeo.current
++    const khung = khoangKeo.current?.getBoundingClientRect()
++    if (tu?.id !== event.pointerId || !khung) return
++    const ganDauDoc = oGanDauDoc(event.clientX, event.clientY)
++    setGan(ganDauDoc)
++    if (giamChuyenDong()) return
++    setViTri({
++      x: gioiHan(event.clientX - tu.x, -khung.width * .27, khung.width * .27),
++      y: gioiHan(event.clientY - tu.y, -20, khung.height * .42),
++    })
++  }
++
++  function ketThuc(event: PointerEvent<HTMLDivElement>, huy = false) {
++    const tu = diemKeo.current
++    if (tu?.id !== event.pointerId) return
++    diemKeo.current = null
++    setKeo(false)
++    setGan(false)
++    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId)
++    if (!huy && event.clientY > tu.y + 20 && oGanDauDoc(event.clientX, event.clientY)) nhanThe(false)
++    else setViTri(GIUA)
++  }
++
++  const bien = {
++    '--kht-ms': CANH_DOC_MS + 'ms',
++    '--kht-drag-x': viTri.x + 'px',
++    '--kht-drag-y': viTri.y + 'px',
++  } as CSSProperties
++
++  return <section className="kh-the" data-kich-hoat-the="" data-buoc={buoc} data-mon={duLieu.mon}
++    data-gon={gon || undefined} data-tinh={yen || undefined} style={bien} aria-label="Nhận thẻ">
++    {!gon && <div className="kh-the-title">
++      <h1>Nhận thẻ <span>{TEN_MON[duLieu.mon]} {duLieu.khoi}</span></h1>
++    </div>}
++    <div className="kh-the-stage" ref={khoangKeo} data-gan={gan || undefined}>
++      <div className="kh-the-grid" aria-hidden="true" />
++      <div className="kh-the-portal" aria-hidden="true"><i /><i /><i /></div>
++      <div className="kh-the-reader" ref={dauDoc} data-dau-doc-the="" aria-hidden="true">
++        <span className="kh-the-reader-base" /><span className="kh-the-reader-top" /><span className="kh-the-reader-slot" /><span className="kh-the-reader-led" />
++      </div>
++      <div className="kh-the-grip" data-tay-cam-the="" data-keo={keo || undefined} onPointerDown={batDau}
++        onPointerMove={dangKeo} onPointerUp={ketThuc} onPointerCancel={event => ketThuc(event, true)}
++        onLostPointerCapture={event => ketThuc(event, true)}>
++        <TheMonPremium duLieu={duLieu} bienThe={bienThe} doLapLanh={100} dieuKhien={false} lanQuet={lanQuet} reduceMotion={yen} />
++      </div>
++      <div className="kh-the-flare" aria-hidden="true" />
++      <div className="kh-the-sparks" aria-hidden="true">
++        {GOC_SANG.map(goc => <i key={goc} style={{ '--kht-goc': goc + 'deg' } as CSSProperties} />)}
++      </div>
++    </div>
++    <div className="kh-the-actions">
++      <p className="kh-the-status" role="status" aria-live="polite">
++        {buoc === 'xong' ? 'Thẻ đã sẵn sàng. Bắt đầu học thôi!' : buoc === 'quet' ? 'Đang đọc thẻ…' : LOI_HUONG_DAN}
++      </p>
++      <button className="kh-the-hanh-dong" type="button" ref={hanhDong} disabled={buoc === 'quet'}
++        onClick={() => buoc === 'xong' ? vaoHoc() : nhanThe(true)}>
++        {buoc === 'xong' ? nhanVaoHoc : buoc === 'quet' ? 'Đang đọc thẻ…' : 'Nhận thẻ'}
++        {buoc !== 'quet' && <span aria-hidden="true">→</span>}
++      </button>
++      {buoc !== 'xong' && <button className="kh-the-di-ngay" type="button" onClick={vaoHoc}>{nhanVaoHoc} ngay</button>}
++    </div>
++  </section>
++}
+diff --git a/src/tm/the-premium/nhip-the.ts b/src/tm/the-premium/nhip-the.ts
+new file mode 100644
+index 0000000..8d8c07a
+--- /dev/null
++++ b/src/tm/the-premium/nhip-the.ts
+@@ -0,0 +1,67 @@
++import type { MonThe } from './hinh-the-premium'
++
++export interface TuTheThe {
++  nhac: number
++  co: number
++  xoay: number
++  sang: number
++  vet: number
++}
++
++type KhungPhim = TuTheThe & { ms: number }
++
++export const THOI_LUONG = 820
++const DAU: KhungPhim = { ms: 0, nhac: 0, co: 1, xoay: 0, sang: 0, vet: 0 }
++const CUOI: KhungPhim = { ...DAU, ms: THOI_LUONG, vet: 1 }
++
++// Mỗi phách có một tư thế giữ dáng, một điểm nhấn và một nhịp hạ.
++const KICH_BAN: Record<MonThe, readonly KhungPhim[]> = {
++  toan: [
++    DAU,
++    { ms: 105, nhac: -.8, co: .964, xoay: 0, sang: 0, vet: 0 },
++    { ms: 220, nhac: 3.8, co: 1.048, xoay: 0, sang: .84, vet: .21 },
++    { ms: 365, nhac: 2.9, co: 1.035, xoay: 0, sang: .95, vet: .55 },
++    { ms: 535, nhac: 1.3, co: 1.008, xoay: 0, sang: .60, vet: .93 },
++    CUOI,
++  ],
++  ly: [
++    DAU,
++    { ms: 105, nhac: .1, co: .99, xoay: -.045, sang: .38, vet: 0 },
++    { ms: 225, nhac: 2.3, co: 1.027, xoay: -.02, sang: .92, vet: .18 },
++    { ms: 390, nhac: 3.1, co: 1.041, xoay: .045, sang: .93, vet: .63 },
++    { ms: 545, nhac: 1.4, co: 1.011, xoay: .03, sang: .72, vet: 1 },
++    CUOI,
++  ],
++  hoa: [
++    DAU,
++    { ms: 100, nhac: .1, co: .973, xoay: -.095, sang: .20, vet: .04 },
++    { ms: 250, nhac: 2.8, co: 1.045, xoay: .09, sang: .91, vet: .24 },
++    { ms: 420, nhac: 3.5, co: 1.044, xoay: .19, sang: .94, vet: .61 },
++    { ms: 600, nhac: 1.8, co: 1.015, xoay: .08, sang: .54, vet: .93 },
++    CUOI,
++  ],
++}
++
++export const kep = (v: number) => Math.min(1, Math.max(0, v))
++const noi = (a: number, b: number, t: number) => a + (b - a) * t
++
++export function tuTheLuc(mon: MonThe, ms: number): TuTheThe {
++  if (ms <= 0 || ms >= THOI_LUONG) return DAU
++  const cacKhung = KICH_BAN[mon]
++  const sau = cacKhung.findIndex(khung => khung.ms > ms)
++  const a = cacKhung[sau - 1]
++  const b = cacKhung[sau]
++  const t = (ms - a.ms) / (b.ms - a.ms)
++  const mem = t * t * (3 - 2 * t)
++  return {
++    nhac: noi(a.nhac, b.nhac, mem),
++    co: noi(a.co, b.co, mem),
++    xoay: noi(a.xoay, b.xoay, mem),
++    sang: noi(a.sang, b.sang, mem),
++    vet: noi(a.vet, b.vet, t),
++  }
++}
++
++export function motDomSang(vet: number, moc: number, rong: number) {
++  return kep(1 - Math.abs(vet - moc) / rong) ** 2
++}
+diff --git a/src/tm/the-premium/the-mon-premium.css b/src/tm/the-premium/the-mon-premium.css
+new file mode 100644
+index 0000000..260ba5c
+--- /dev/null
++++ b/src/tm/the-premium/the-mon-premium.css
+@@ -0,0 +1,237 @@
++:host {
++  display: block;
++  width: 100%;
++  min-width: 0;
++  font: 16px/normal "Segoe UI", system-ui, sans-serif;
++  letter-spacing: normal;
++  text-align: start;
++}
++*, ::before, ::after { box-sizing: border-box; }
++[hidden] { display: none !important; }
++button { font: inherit; cursor: pointer; }
++button:focus-visible { outline: 2px solid var(--tr-hs-nut, #2b9f73); outline-offset: 3px; }
++.showcase {
++  --edge: #85f7c4; --glow: #40c49a; --dim: #092722; --high: #d9fff1; --pearl: #c4eee2;
++  --light-x: 61%; --light-y: 35%; --foil: .86; --hue: 0deg;
++}
++.showcase[data-subject="toan"] { --edge: #ffce7c; --glow: #c98c39; --dim: #2d1b0e; --high: #fff0c7; --pearl: #f8ebcc; }
++.showcase[data-subject="ly"] { --edge: #83ccff; --glow: #347efa; --dim: #0d1c3b; --high: #e0f3ff; --pearl: #d1e5ff; }
++.deck { width: min(100%, 560px); min-width: 0; position: relative; margin-inline: auto; perspective: 1000px; touch-action: pan-y; }
++.card-motion {
++  width: 100%; min-height: var(--premium-min-height, 0px); aspect-ratio: 1.7; position: relative; transform-style: preserve-3d;
++  transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(var(--rise, 0px));
++  transition: transform .28s cubic-bezier(.2,.7,.2,1);
++}
++.interacting .card-motion { transition-duration: .07s; }
++.flip { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .62s cubic-bezier(.2,.75,.2,1); }
++[data-flipped] .flip { transform: rotateY(180deg); }
++.face {
++  position: absolute; inset: 0; overflow: hidden; border-radius: clamp(13px, 3vw, 22px);
++  backface-visibility: hidden; isolation: isolate; container-type: inline-size;
++  -webkit-backface-visibility: hidden;
++}
++.face::before {
++  position: absolute; content: ""; inset: 0; border-radius: inherit; pointer-events: none; z-index: 8;
++  box-shadow: inset 0 0 0 1px #ffffff43, inset 0 2px 0 #ffffff64, inset 0 -2px 1px #0004;
++}
++.front::after {
++  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 2px; z-index: 9; pointer-events: none;
++  background: conic-gradient(from 20deg at var(--light-x) var(--light-y), transparent, var(--edge) 13%, #fffbe4 19%, #bd96fa 24%, transparent 39% 70%, var(--edge) 82%, transparent 96%);
++  opacity: calc(var(--foil) * .85);
++  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
++  mask-composite: exclude;
++}
++.front, .back { box-shadow: 0 27px 42px -12px #000a, 0 8px 12px -5px #000c; }
++.front { color: #f6f7f9; background: #0b1216; }
++.front[data-style="holo"] {
++  background: radial-gradient(ellipse at 78% 45%, var(--dim), #0a1115 80%);
++}
++.front[data-style="metal"] {
++  color: #fff5e6;
++  background: repeating-linear-gradient(0deg,#fff0 0 .8px,#fff1 1.1px,#fff0 2px),
++    linear-gradient(123deg,#141417,#252227 26%,color-mix(in srgb,var(--dim),#555458 48%) 65%,#28262b 89%,#111215);
++}
++.front[data-style="metal"]::after { opacity: calc(var(--foil) * .32); }
++.front[data-style="pearl"] {
++  color: #14282c;
++  background: radial-gradient(ellipse at 73% 53%, var(--pearl), #eef3ee 66%, #fbfbef);
++}
++.texture, .foil, .scan, .scene { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
++.texture { z-index: 0; }
++.foil { z-index: 1; }
++.scene { z-index: 2; }
++.scan { z-index: 3; }
++.front[data-style="holo"] .texture {
++  background:
++    repeating-radial-gradient(ellipse at 68% 51%, transparent 0 10px,#98edfb14 11px 12px,transparent 13px 18px),
++    repeating-linear-gradient(121deg, transparent 0 5px,#ffffff10 6px,transparent 7px 11px);
++  mask-image: linear-gradient(90deg,transparent 18%,black 73%);
++}
++.front[data-style="metal"] .texture {
++  inset: 3%; width: 94%; height: 94%; border: 1px solid color-mix(in srgb,var(--edge),#ffffff15 74%); border-radius: 15px;
++  background: repeating-radial-gradient(ellipse at 76% 50%, transparent 0 12px, #ffffff16 13px, #0003 14px, transparent 15px 21px);
++  mask-image: linear-gradient(90deg,#0006,black 77%);
++}
++.front[data-style="pearl"] .texture {
++  background: repeating-radial-gradient(ellipse at 79% 40%, transparent 0 15px,#39776713 16px, #ffffffcc 17px,transparent 19px 28px);
++  mask-image: linear-gradient(110deg,transparent 24%,black 72%,#0005 100%);
++}
++.foil {
++  opacity: var(--foil);
++  background:
++    radial-gradient(ellipse at var(--light-x) var(--light-y), #fff4, #c9e7ff25 18%, transparent 49%),
++    repeating-linear-gradient(119deg, #facf5c12 0 3px, #c565da66 4px, #82f1dc77 6px, #b9dcff44 7px, #fff0 9px 12px),
++    conic-gradient(from 55deg at var(--light-x) var(--light-y), #b88ffc65, #8bf1c42a 13%, #fff1 22%, #ffdb6c60 31%, #ffb8cb39 46%, #87c1ff42 64%, #b88ffc65);
++  mix-blend-mode: screen; filter: hue-rotate(var(--hue));
++  mask-image: linear-gradient(109deg, transparent 32%, #0008 49%, #000e 69%, #0007 100%);
++}
++.front[data-style="metal"] .foil {
++  opacity: calc(var(--foil) * .76);
++  background: radial-gradient(ellipse 42% 75% at var(--light-x) var(--light-y), #ffe9bd98, #91c3ff33 25%, transparent 90%);
++  mask-image: repeating-linear-gradient(90deg,#0001 0 1px,#000c 2px,#0009 5px);
++}
++.front[data-style="pearl"] .foil {
++  opacity: calc(var(--foil) * .73); mix-blend-mode: multiply;
++  background:
++    radial-gradient(ellipse 50% 70% at var(--light-x) var(--light-y),#ffc4d8aa, #e6acf664 35%,transparent 80%),
++    conic-gradient(from 15deg at var(--light-x) var(--light-y), #95e8e272, #ffeaac64, #fefcda 33%,#b4c9ff74, #f6afe970, #95e8e272);
++  mask-image: linear-gradient(101deg,transparent 32%,#000a 60%,black);
++}
++.scan {
++  opacity: 0; transform: translateX(var(--scan-x, -118%)) skewX(-25deg);
++  background: linear-gradient(90deg, transparent 28%, #cffbff2b 45%, #fff9 50%, #ffdbe04a 53%, transparent 69%);
++  mix-blend-mode: screen;
++}
++.scanning .scan { opacity: var(--scan-alpha, 0); }
++.scanning .card-motion { transition: none; }
++.design { position: absolute; inset: 0; z-index: 5; padding: 6.1cqw; pointer-events: none; }
++.card-brand { font-size: max(9px, 2.03cqw); font-weight: 800; letter-spacing: .13em; }
++.card-title { display: block; margin: 0; letter-spacing: -.069em; font-weight: 710; line-height: .97; }
++.short-label { color: inherit; opacity: .76; font-size: max(10px, 2.22cqw); font-weight: 600; }
++.expiry {
++  display: inline-flex; align-items: center; gap: 5px; border-radius: 99px; padding: 3px 8px 4px;
++  background: #27191c; color: #ffd3d5; border: 1px solid #bb777777; font-size: max(9px, 1.96cqw); line-height: 1.2;
++  font-weight: 700; white-space: nowrap;
++}
++.expiry::before { content: ""; width: 5px; height: 5px; background: #f7a3a6; border-radius: 50%; }
++.value { font-variant-numeric: tabular-nums; line-height: .96; letter-spacing: -.06em; }
++.foot { display: flex; justify-content: space-between; gap: 12px; align-items: end; }
++.foot strong { display: block; margin-top: .7cqw; font-size: max(12px, 2.8cqw); font-weight: 670; line-height: 1; }
++.foot > .expiry-date { text-align: right; }
++.layout-holo { display: grid; grid-template-rows: auto 1fr auto; }
++.layout-holo .card-brand { color: var(--high); }
++.layout-holo .headline { align-self: center; }
++.layout-holo .card-title { font-size: 12cqw; margin: 1.6cqw 0 2.75cqw; }
++.layout-holo .foot { padding-top: 2.2cqw; border-top: 1px solid #ffffff26; }
++.layout-holo .debt { display: block; margin-top: 7px; font-size: max(10px, 2.35cqw); color: #deece8; }
++.layout-holo .debt strong { font-size: 5.8cqw; color: #fff; margin-right: 4px; }
++.layout-metal { display: grid; grid-template-rows: auto 1fr auto; }
++.layout-metal .identity { display: flex; gap: 9px; align-items: baseline; flex-wrap: wrap; }
++.layout-metal .card-title { font-size: 6.9cqw; }
++.layout-metal .card-brand { color: var(--high); }
++.layout-metal .ledger { align-self: center; }
++.layout-metal .debt { margin-top: 1.4cqw; margin-bottom: 1.6cqw; }
++.layout-metal .value { font-size: 13.5cqw; color: var(--high); }
++.layout-metal .foot { width: 100%; }
++.layout-pearl { display: grid; grid-template-rows: 1fr auto; padding: 6cqw 5.6cqw 4.2cqw; }
++.layout-pearl .card-brand { color: #244146; }
++.layout-pearl .card-title { font-size: 10cqw; margin: 10.2cqw 0 2.15cqw; }
++.layout-pearl .expiry { color: #7f2637; background: #fff0f4dc; border-color: #c18394; }
++.layout-pearl .expiry::before { background: #ae3c57; }
++.layout-pearl .tray {
++  border-radius: 10px; border: 1px solid #ffffffed; background: #fafbf4db; display: grid;
++  grid-template-columns: .85fr 1fr auto; align-items: center; gap: 8px; padding: 1.8cqw 2.35cqw;
++  box-shadow: 0 5px 18px #163f3d20, inset 0 -1px 0 #14382b29;
++}
++.tray strong { display: block; margin-top: .5cqw; font-size: max(11px, 2.55cqw); }
++.tray .value { font-size: 5cqw; margin: 0; }
++.tray > .expiry-date { text-align: right; }
++.back {
++  transform: rotateY(180deg);
++  color: #f0f3f5; background: radial-gradient(ellipse at 88% 0%, var(--dim), #12171c 75%);
++}
++.back .design { display: grid; grid-template-rows: auto 1fr auto; gap: 2cqw; padding: 5.8cqw; }
++.back-name { margin: 1.15cqw 0 0; font-size: 6.4cqw; line-height: 1; letter-spacing: -.04em; }
++.statistics {
++  display: grid; grid-template-columns: 1fr 1fr; align-self: center; gap: 1.65cqw 2.6cqw; margin: 0;
++}
++.statistics > div { border-top: 1px solid #ffffff35; padding: 1.15cqw 0 0; }
++.statistics dt { color: #c0c8ce; font-size: max(10px,2.45cqw); }
++.statistics dd { margin: 0; margin-top: .2cqw; font-size: max(12px,3.8cqw); font-weight: 650; }
++
++.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
++.actions button {
++  border-radius: 9px; padding: 7px 11px; background: var(--tr-mat, #20242b); color: var(--tr-chu, #e9ecf2);
++  border: 1px solid var(--tr-vien, #434954); min-height: 41px; font-size: 12px; font-weight: 650;
++}
++.actions button:hover { background: var(--tr-mat-2, #2d343e); }
++.actions .primary { color: var(--tr-hs-tren, #142920); background: var(--tr-hs-nut, #aef2d3); border-color: var(--tr-hs-nut, #bfecd9); }
++.actions .primary:hover { filter: brightness(1.08); }
++.still .card-motion, .still .flip { transition: none; transform: none; }
++.still[data-flipped] .flip { transform: rotateY(180deg); }
++.still.scanning .scan { opacity: calc(var(--foil) * .30); transform: none; }
++
++.open-map {
++  position: absolute;
++  inset: 0;
++  z-index: 10;
++  width: 100%;
++  border: 0;
++  padding: 0;
++  border-radius: clamp(13px, 3vw, 22px);
++  background: transparent;
++  touch-action: pan-y;
++}
++.open-map:focus-visible { outline-offset: 4px; }
++.card-title, .value { overflow-wrap: anywhere; }
++.foot > :first-child, .tray > :nth-child(2) { min-width: 0; }
++.expiry-date { flex: 0 0 auto; white-space: nowrap; }
++.foot strong, .tray strong { overflow-wrap: anywhere; }
++.owner[data-empty] { opacity: .68; }
++.expiry[data-tone="no"] { color: #ffe1b3; background: #382817; border-color: #ba945e; }
++.expiry[data-tone="no"]::before { background: #ffbe61; }
++.expiry[data-tone="xong"] { color: #c4fcd9; background: #163326; border-color: #6dac83; }
++.expiry[data-tone="xong"]::before { background: #96e7b3; }
++.expiry[data-tone="thuong"] { color: #e3efff; background: #263449; border-color: #8195b4; }
++.expiry[data-tone="thuong"]::before { background: #a5bcff; }
++.layout-pearl .expiry[data-tone="no"] { color: #6d3d0a; background: #fff3d9; }
++.layout-pearl .expiry[data-tone="xong"] { color: #164f2b; background: #e7fff0; }
++.layout-pearl .expiry[data-tone="thuong"] { color: #1c3b72; background: #ecf2ff; }
++.expiry { white-space: normal; }
++.statistics dd { overflow-wrap: anywhere; }
++.actions { margin: 10px auto 0; width: min(100%, 560px); gap: 8px; }
++.actions button { min-height: 44px; }
++.visually-hidden {
++  position: absolute;
++  width: 1px;
++  height: 1px;
++  padding: 0;
++  margin: -1px;
++  overflow: hidden;
++  clip-path: inset(50%);
++  white-space: nowrap;
++}
++@container (max-width: 380px) {
++  .front .design, .back .design { padding: 4.7cqw; }
++  .foot { gap: 4px; }
++  .front .foot > :first-child { flex: 1 1 0; }
++  .foot .short-label, .tray .short-label { font-size: max(9px, 2.1cqw); }
++  .foot .owner, .tray .owner { font-size: max(10px, 2.55cqw); line-height: 1.12; }
++  .layout-holo .foot { padding-top: 1.7cqw; }
++  .layout-holo .card-title { font-size: 10.8cqw; margin-bottom: 2cqw; }
++  .layout-holo .debt { margin-top: 3px; }
++  .layout-pearl .card-title { margin-top: 7.3cqw; }
++  .layout-pearl .tray {
++    grid-template-columns: max-content minmax(0, 1fr) max-content;
++    gap: 5px 8px;
++    padding: 1.45cqw 1.85cqw;
++  }
++  .back-name { font-size: 5cqw; overflow-wrap: anywhere; }
++  .back .design { gap: 1.35cqw; }
++  .statistics { gap: 1.2cqw 2cqw; }
++  .statistics > div { padding-top: .8cqw; }
++  .statistics dd { font-size: max(11px, 3.4cqw); }
++}
++@media (prefers-reduced-motion: reduce) {
++  .card-motion, .flip { transition: none; }
++}
+diff --git a/src/tm/the-premium/TheMonPremium.tsx b/src/tm/the-premium/TheMonPremium.tsx
+new file mode 100644
+index 0000000..526d1cd
+--- /dev/null
++++ b/src/tm/the-premium/TheMonPremium.tsx
+@@ -0,0 +1,168 @@
++import { useLayoutEffect, useRef, useState } from 'react'
++import { createPortal } from 'react-dom'
++import { ganHieuUngThe } from './chuyen-dong-the'
++import type { BienThe, MonThe } from './hinh-the-premium'
++import css from './the-mon-premium.css?raw'
++
++export type { BienThe, MonThe } from './hinh-the-premium'
++
++interface ChiSo {
++  nhan: string
++  giaTri: number | string
++  donVi?: string
++}
++
++export interface DuLieuTheMon {
++  mon: MonThe
++  khoi: string | number
++  ten: string
++  trangThai?: {
++    chu: string
++    kieu?: 'het-han' | 'no' | 'xong' | 'thuong'
++  }
++  chiSo?: ChiSo & { moTaGon?: string }
++  han?: { nhan: string; giaTri: string }
++  thongKe?: readonly ChiSo[]
++}
++
++export interface PropsTheMonPremium {
++  duLieu: DuLieuTheMon
++  bienThe?: BienThe
++  /** Cường độ từ 0 đến 100, mặc định theo bản duyệt HTML. */
++  doLapLanh?: number
++  dieuKhien?: boolean
++  reduceMotion?: boolean
++  /** Tăng giá trị để phát nhịp của môn từ màn chứa thẻ. */
++  lanQuet?: number
++  onMoBanDo?: () => void
++}
++
++const TEN_MON: Record<MonThe, string> = { toan: 'Toán', ly: 'Lý', hoa: 'Hóa' }
++
++export default function TheMonPremium(props: PropsTheMonPremium) {
++  const host = useRef<HTMLDivElement>(null)
++  const [goc, datGoc] = useState<ShadowRoot | null>(null)
++  useLayoutEffect(() => {
++    const div = host.current
++    if (div) datGoc(div.shadowRoot ?? div.attachShadow({ mode: 'open' }))
++  }, [])
++
++  return <div className="the-mon-premium" data-the-mon-premium="" ref={host}>
++    {goc && createPortal(<><style>{css}</style><MatTheMon {...props} /></>, goc)}
++  </div>
++}
++
++function MatTheMon({ duLieu, bienThe = 'holo', doLapLanh = 86, dieuKhien = true, reduceMotion = false, lanQuet = 0, onMoBanDo }: PropsTheMonPremium) {
++  const { mon, khoi, ten, trangThai, chiSo, han, thongKe = [] } = duLieu
++  const tenIn = ten.trim().replace(/\s+/g, ' ').toLocaleUpperCase('vi')
++  const tieuDe = TEN_MON[mon] + ' ' + khoi
++  const khung = useRef<HTMLElement>(null)
++  const deck = useRef<HTMLDivElement>(null)
++  const canvas = useRef<HTMLCanvasElement>(null)
++  const bo = useRef<ReturnType<typeof ganHieuUngThe>>(null)
++  const lanCham = useRef<{ x: number; y: number; keo: boolean }>(null)
++  const [matSau, datMatSau] = useState(false)
++  const cuongDo = Number.isFinite(doLapLanh) ? Math.min(100, Math.max(0, doLapLanh)) / 100 : .86
++  const cauHinhDau = useRef({ mon, bienThe, cuongDo, giamChuyenDong: reduceMotion })
++
++  useLayoutEffect(() => {
++    if (!khung.current || !deck.current || !canvas.current) return
++    const hieuUng = ganHieuUngThe(khung.current, deck.current, canvas.current, cauHinhDau.current)
++    bo.current = hieuUng
++    return () => {
++      hieuUng.huy()
++      bo.current = null
++    }
++  }, [])
++
++  useLayoutEffect(() => {
++    bo.current?.capNhat({ mon, bienThe, cuongDo, giamChuyenDong: reduceMotion })
++  }, [mon, bienThe, cuongDo, reduceMotion])
++
++  useLayoutEffect(() => {
++    if (lanQuet > 0) bo.current?.quetSang(false)
++  }, [lanQuet])
++
++  const nhanTrangThai = trangThai?.chu
++    ? <span className="expiry" data-tone={trangThai.kieu ?? 'thuong'}>{trangThai.chu}</span>
++    : null
++  const chuThe = <div><span className="short-label">Chủ thẻ</span><strong className="owner" data-empty={!tenIn || undefined}>{tenIn || 'TÊN CỦA EM'}</strong></div>
++  const hanThe = han?.giaTri ? <div className="expiry-date"><span className="short-label">{han.nhan}</span><strong>{han.giaTri}</strong></div> : null
++
++  function quetSang() {
++    datMatSau(false)
++    bo.current?.quetSang(matSau)
++  }
++
++  return <section className="showcase" data-subject={mon} data-flipped={matSau || undefined} ref={khung}
++    aria-label={`Thẻ Đỗ Đại Học môn ${TEN_MON[mon]} lớp ${khoi}`}>
++    <div className="deck" ref={deck}>
++      <div className="card-motion">
++        <div className="flip">
++          <div className="front face" data-style={bienThe} aria-hidden={matSau} inert={matSau}>
++            <span className="texture" aria-hidden="true" />
++            <span className="foil" aria-hidden="true" />
++            <canvas className="scene" ref={canvas} aria-hidden="true" />
++            <span className="scan" aria-hidden="true" />
++            {bienThe === 'holo' && <article className="layout-holo design" data-layout="holo">
++              <div className="card-brand">DODAIHOC.VN</div>
++              <div className="headline">
++                <div className="short-label">Thẻ đỗ đại học</div>
++                <div className="card-title">{tieuDe}</div>
++                {nhanTrangThai}
++                {chiSo && <span className="debt"><strong className="value">{chiSo.giaTri}</strong>{' '}{chiSo.moTaGon || [chiSo.donVi, chiSo.nhan].filter(Boolean).join(' ')}</span>}
++              </div>
++              <div className="foot">{chuThe}{hanThe}</div>
++            </article>}
++            {bienThe === 'metal' && <article className="layout-metal design" data-layout="metal">
++              <div className="identity"><span className="card-title">{tieuDe}</span><span className="card-brand">DODAIHOC.VN</span></div>
++              <div className="ledger">
++                {chiSo && <><div className="short-label">{chiSo.nhan}</div><div className="debt"><strong className="value">{chiSo.giaTri}</strong>{' '}<span className="short-label">{chiSo.donVi}</span></div></>}
++                {nhanTrangThai}
++              </div>
++              <div className="foot">{chuThe}{hanThe}</div>
++            </article>}
++            {bienThe === 'pearl' && <article className="layout-pearl design" data-layout="pearl">
++              <div>
++                <div className="card-brand">DODAIHOC.VN</div>
++                <div className="card-title">{tieuDe}</div>
++                {nhanTrangThai}
++              </div>
++              <div className="tray">
++                {chiSo ? <div><span className="short-label">{chiSo.nhan}</span><strong className="value">{chiSo.giaTri}</strong></div> : <span />}
++                {chuThe}{hanThe}
++              </div>
++            </article>}
++          </div>
++          <div className="back face" aria-hidden={!matSau} inert={!matSau}>
++            <article className="design">
++              <div><div className="card-brand">DODAIHOC.VN</div><h2 className="back-name">{tieuDe}{tenIn && ' · ' + tenIn}</h2></div>
++              {thongKe.length ? <dl className="statistics">{thongKe.map(({ nhan, giaTri, donVi }, index) =>
++                <div key={index}><dt>{nhan}</dt><dd>{giaTri}{donVi && ' ' + donVi}</dd></div>,
++              )}</dl> : <span />}
++              <div className="foot">{nhanTrangThai}{hanThe}</div>
++            </article>
++          </div>
++        </div>
++      </div>
++      {onMoBanDo && <button type="button" className="open-map" aria-label="Thẻ Đỗ Đại Học của em. Bấm để mở Bản đồ."
++        onPointerDown={event => { lanCham.current = { x: event.clientX, y: event.clientY, keo: false } }}
++        onPointerMove={event => {
++          const cham = lanCham.current
++          if (cham && Math.hypot(event.clientX - cham.x, event.clientY - cham.y) > 9) cham.keo = true
++        }}
++        onPointerCancel={() => { if (lanCham.current) lanCham.current.keo = true }}
++        onClick={event => {
++          event.stopPropagation()
++          const laKeo = event.detail > 0 && lanCham.current?.keo
++          lanCham.current = null
++          if (!laKeo) onMoBanDo()
++        }} />}
++    </div>
++    {dieuKhien && <div className="actions" onClick={event => event.stopPropagation()} onKeyDown={event => event.stopPropagation()}>
++      <button type="button" className="primary" onClick={quetSang}>✦ Thử quét sáng</button>
++      <button type="button" aria-pressed={matSau} onClick={() => datMatSau(!matSau)}>{matSau ? 'Về mặt trước' : 'Lật mặt sau'}</button>
++      <span className="visually-hidden" role="status">{matSau ? 'Mặt sau thẻ' : 'Mặt trước thẻ'}</span>
++    </div>}
++  </section>
++}
