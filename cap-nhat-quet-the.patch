@@ -1,0 +1,786 @@
+diff --git a/src/tm/the-premium/am-dau-doc.ts b/src/tm/the-premium/am-dau-doc.ts
+new file mode 100644
+index 0000000..deffee7
+--- /dev/null
++++ b/src/tm/the-premium/am-dau-doc.ts
+@@ -0,0 +1,33 @@
++export function taoAmDauDoc() {
++  const Audio = window.AudioContext ?? (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
++  if (!Audio) return null
++  const ctx = new Audio()
++
++  function not(tanSo: number, luc: number, dai: number, amLuong: number, kieu: OscillatorType, cuoi = tanSo) {
++    const nen = ctx.createOscillator()
++    const doLon = ctx.createGain()
++    nen.type = kieu
++    nen.frequency.setValueAtTime(tanSo, luc)
++    nen.frequency.exponentialRampToValueAtTime(cuoi, luc + dai)
++    doLon.gain.setValueAtTime(.001, luc)
++    doLon.gain.exponentialRampToValueAtTime(amLuong, luc + .008)
++    doLon.gain.exponentialRampToValueAtTime(.001, luc + dai)
++    nen.connect(doLon)
++    doLon.connect(ctx.destination)
++    nen.start(luc)
++    nen.stop(luc + dai + .012)
++  }
++
++  return {
++    mo: () => ctx.resume(),
++    phat() {
++      if (ctx.state !== 'running') return
++      const luc = ctx.currentTime + .01
++      not(230, luc, .074, .062, 'triangle', 108)
++      not(1170, luc, .047, .024, 'sine', 580)
++      not(659.25, luc + .16, .14, .049, 'sine')
++      not(987.77, luc + .22, .19, .037, 'sine')
++    },
++    dong: () => { void ctx.close().catch(() => {}) },
++  }
++}
+diff --git a/src/tm/the-premium/hinh-the-premium.ts b/src/tm/the-premium/hinh-the-premium.ts
+index c99b565..257327e 100644
+--- a/src/tm/the-premium/hinh-the-premium.ts
++++ b/src/tm/the-premium/hinh-the-premium.ts
+@@ -89,6 +89,10 @@ export function taoTrinhVe(ctx: CanvasRenderingContext2D) {
+     };
+   }
+ 
++  function mixPoint(a: DiemChieu, b: DiemChieu, t: number): Diem2D {
++    return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
++  }
++
+   // Platonic solid, with the visible triangles sorted by depth.
+   const phi = (1 + Math.sqrt(5)) / 2;
+   const vertices: Diem3D[] = [
+@@ -106,17 +110,19 @@ export function taoTrinhVe(ctx: CanvasRenderingContext2D) {
+     const benTrai = Math.min(...points.map(point => point[0]));
+     const chieuNgang = Math.max(...points.map(point => point[0])) - benTrai;
+     const anhCanh = (x: number) => motDomSang(tuThe.vet, (x - benTrai) / chieuNgang, .27) * tuThe.sang * anh;
+-    const faces = facets.map(facet => facet.map(index => points[index]));
+-    const depth = (face: DiemChieu[]) => face.reduce((sum, point) => sum + point[2], 0);
+-    faces.sort((a, b) => depth(a) - depth(b));
+-    faces.forEach(([a, b, c], index) => {
+-      const z = (a[2] + b[2] + c[2]) / 3;
++    const faces = facets.map(([i, j, k], index) => {
++      const [a, b, c] = [points[i], points[j], points[k]];
++      return { a, b, c, index, z: (a[2] + b[2] + c[2]) / 3 };
++    });
++    faces.sort((a, b) => a.z - b.z);
++    faces.forEach(({ a, b, c, index, z }) => {
+       const hue = palette.h + 12 * Math.sin(index * .88 + toaDo.x * 2) + 46 * toaDo.x * anh;
+       const loe = anhCanh((a[0] + b[0] + c[0]) / 3);
+-      const light = 27 + z * 19 + 18 * (1 + Math.sin(index * 2.31)) + loe * 18;
++      const light = 27 + z * 19 + 15 * (1 + Math.sin(index * 2.31)) + loe * 18;
+       const gradient = ctx.createLinearGradient(a[0], a[1], c[0], c[1]);
+-      gradient.addColorStop(0, "hsl(" + hue + " 78% " + light + "% / .96)");
+-      gradient.addColorStop(.45, "hsl(" + (hue + 7) + " 58% " + (light * .58) + "% / .8)");
++      gradient.addColorStop(0, "hsl(" + hue + " 88% " + light + "% / .97)");
++      gradient.addColorStop(.24, "hsl(" + (hue - 9) + " 73% " + (light * .83) + "% / .88)");
++      gradient.addColorStop(.68, "hsl(" + (hue + 10) + " 58% " + (light * .54) + "% / .93)");
+       gradient.addColorStop(1, "hsl(" + (hue - 7) + " 76% 19% / .9)");
+       ctx.beginPath();
+       ctx.moveTo(a[0], a[1]);
+@@ -136,6 +142,15 @@ export function taoTrinhVe(ctx: CanvasRenderingContext2D) {
+         ctx.stroke();
+         ctx.restore();
+       }
++      // A second polished line placed within each visible cut face.
++      if (z > .22) {
++        const [refletX, refletY] = mixPoint(b, c, .74);
++        const reflet = ctx.createLinearGradient(a[0], a[1], refletX, refletY);
++        reflet.addColorStop(0, "#fff7d160");
++        reflet.addColorStop(.42, "#90def639");
++        reflet.addColorStop(1, "#fff0");
++        stroke([mixPoint(a, b, .16), [refletX, refletY], mixPoint(a, c, .53)], reflet, Math.max(.35, size * .007));
++      }
+     });
+     points.forEach(([x, y, z], index) => {
+       if (z > .38 && index % 2 === 0) {
+@@ -199,18 +214,26 @@ export function taoTrinhVe(ctx: CanvasRenderingContext2D) {
+     ctx.lineJoin = "round";
+     stroke(outline.map(([x, y]) => [x + size * .065, y + size * .09]), "#060e25", size * .31);
+     const gradient = ctx.createLinearGradient(outline[0][0], outline[0][1], outline[0][0] - size * .3, outline[0][1] + size * .85);
+-    gradient.addColorStop(0, palette.pale);
+-    gradient.addColorStop(.19, palette.light);
+-    gradient.addColorStop(.43, "#426fb9");
+-    gradient.addColorStop(.74, "#152c56");
+-    gradient.addColorStop(1, "#8baddb");
++    gradient.addColorStop(0, "#bfc9eb");
++    gradient.addColorStop(.31, "#607d9e");
++    gradient.addColorStop(.51, "#1b2944");
++    gradient.addColorStop(.69, "#718cad");
++    gradient.addColorStop(.83, "#abc6d8");
++    gradient.addColorStop(1, "#3d5479");
+     stroke(outline.map(([x, y]) => [x, y]), palette.deep, size * .33);
+     stroke(outline.map(([x, y]) => [x, y]), gradient, size * .26);
+-    stroke(outline.map(([x, y]) => [x - size * .025, y - size * .045]), "#e7faff71", size * .025);
++    stroke(outline.map(([x, y]) => [x - size * .033, y - size * .052]), "#e7faff91", size * .017);
++    stroke(outline.map(([x, y]) => [x + size * .039, y + size * .043]), "#060a21a2", size * .02);
+     const caps = [[outline[0], outline[1]], [outline[outline.length - 1], outline[outline.length - 2]]];
+     caps.forEach(([a, b], i) => {
+-      stroke([[a[0], a[1]], [b[0], b[1]]], i === 0 ? "#4b91ff" : "#7554d7", size * .245);
+-      stroke([[a[0] - size * .052, a[1]], [b[0] - size * .052, b[1]]], "#deedff86", size * .035);
++      const enamel = ctx.createLinearGradient(a[0] - size * .15, a[1], a[0] + size * .16, b[1]);
++      enamel.addColorStop(0, i === 0 ? "#1b4776" : "#33235b");
++      enamel.addColorStop(.30, i === 0 ? "#80defe" : "#be9aff");
++      enamel.addColorStop(.62, i === 0 ? "#448eff" : "#7359d3");
++      enamel.addColorStop(1, i === 0 ? "#22467d" : "#302456");
++      stroke([[a[0], a[1]], [b[0], b[1]]], enamel, size * .235);
++      stroke([[a[0] - size * .061, a[1]], [b[0] - size * .061, b[1]]], "#deedffa9", size * .019);
++      stroke([[b[0] - size * .081, b[1] + size * .091], [b[0] + size * .091, b[1] + size * .092]], "#f7feff71", size * .013);
+       const loe = motDomSang(tuThe.vet, i, .24) * tuThe.sang * anh;
+       if (loe > .06) glow(a[0], a[1], size * .20, palette.light, loe * .82);
+       spark(a[0], a[1] - size * .05, size * (.06 + .16 * loe) * anh, palette.pale);
+@@ -267,21 +290,27 @@ export function taoTrinhVe(ctx: CanvasRenderingContext2D) {
+       const shineY = y - r * (.42 - toaDo.y * .28);
+       const glass = ctx.createRadialGradient(shine, shineY, r * .02, x, y, r * 1.07);
+       glass.addColorStop(0, "#fefff9");
+-      glass.addColorStop(.09, "hsl(" + hue + " 91% 84%)");
++      glass.addColorStop(.07, "hsl(" + hue + " 91% 89%)");
+       glass.addColorStop(.29, "hsl(" + (hue + 12) + " 68% " + (lit + 16) + "%)");
+       glass.addColorStop(.67, "hsl(" + hue + " 69% " + (lit - 12) + "%)");
+-      glass.addColorStop(.85, "hsl(" + (hue + 17) + " 68% 18%)");
+-      glass.addColorStop(1, "hsl(" + (hue + 28) + " 85% 60%)");
++      glass.addColorStop(.82, "hsl(" + (hue + 17) + " 74% 16%)");
++      glass.addColorStop(.92, "hsl(" + (hue + 24) + " 76% 29%)");
++      glass.addColorStop(1, "hsl(" + (hue + 34) + " 85% 67%)");
+       ctx.beginPath();
+       ctx.arc(x, y, r, 0, tau);
+       ctx.fillStyle = glass;
+       ctx.fill();
+-      ellipse(x, y, r - .35, r - .35, palette.pale + "9c", Math.max(.55, r * .027));
++      ellipse(x, y, r - .35, r - .35, palette.pale + "79", Math.max(.45, r * .02));
+       const reflection = Array.from({length: 15}, (_, i): Diem2D => {
+         const angle = .02 + i * .097;
+         return [x + r * Math.cos(angle) * .83, y + r * Math.sin(angle) * .79];
+       });
+       stroke(reflection, "hsl(" + (hue + 61) + " 95% 82% / .64)", Math.max(.65, r * .071));
++      ctx.beginPath();
++      ctx.ellipse(x - r * .06, y + r * .08, r * .79, r * .73, -.27, .54, 2.5);
++      ctx.strokeStyle = "hsl(" + (hue + 88) + " 92% 87% / .32)";
++      ctx.lineWidth = Math.max(.38, r * .047);
++      ctx.stroke();
+       const loe = motDomSang(tuThe.vet, moc, .23) * tuThe.sang * anh;
+       if (loe > .06) {
+         glow(shine, shineY, r * 1.4, palette.light, loe * .67);
+@@ -325,13 +354,13 @@ export function taoTrinhVe(ctx: CanvasRenderingContext2D) {
+   }
+ 
+   function drawOrbit(x: number, y: number, size: number, palette: BangMau, pulse: number) {
+-    const count = chatLieu === "pearl" ? 31 : chatLieu === "holo" ? 41 : 12;
++    const count = chatLieu === "pearl" ? 23 : chatLieu === "holo" ? 33 : 12;
+     for (let i = 0; i < count; i++) {
+       const spin = i * 2.39996 + toaDo.x * .17;
+       const distance = size * (.83 + ((i * 13) % 31) / 39 + pulse * .12);
+       const a = x + Math.sin(spin) * distance;
+       const b = y + Math.cos(spin) * distance * .73;
+-      const alpha = anh * (.29 + (i % 4) * .16);
++      const alpha = anh * (.18 + (i % 4) * .16 + pulse * .23);
+       ctx.save();
+       ctx.globalAlpha = alpha;
+       const glint = chatLieu === "pearl" ? palette.mid : palette.pale;
+@@ -340,7 +369,7 @@ export function taoTrinhVe(ctx: CanvasRenderingContext2D) {
+         spark(a, b, size * (.05 + pulse * .095), glint);
+       } else {
+         ctx.beginPath();
+-        ctx.arc(a, b, .45 + i % 3 * .44, 0, tau);
++        ctx.arc(a, b, Math.max(.4, size * (.004 + i % 3 * .004)), 0, tau);
+         ctx.fillStyle = glint;
+         ctx.fill();
+       }
+diff --git a/src/tm/the-premium/man-kich-hoat-the.css b/src/tm/the-premium/man-kich-hoat-the.css
+index f09bb6f..16135ba 100644
+--- a/src/tm/the-premium/man-kich-hoat-the.css
++++ b/src/tm/the-premium/man-kich-hoat-the.css
+@@ -6,7 +6,7 @@
+   --kht-shadow: #123f37;
+   --kht-dark: #0a1719;
+   --kht-button-ink: #0b2019;
+-  --kht-ms: 1180ms;
++  --kht-ms: 1080ms;
+   position: relative;
+   display: grid;
+   grid-template: 'dau canh' 1fr 'nut canh' 1fr / minmax(215px, .8fr) minmax(0, 1.36fr);
+@@ -55,6 +55,17 @@
+ .kh-the-hanh-dong:disabled { cursor: progress; background: var(--kht-shadow); color: var(--kht-ink); }
+ .kh-the-di-ngay { color: var(--kht-ink); border: 1px solid transparent; background: transparent; }
+ .kh-the-di-ngay:hover { color: var(--kht-light); text-decoration: underline; }
++.kh-the-actions .kh-the-am {
++  padding: 8px 12px; font-size: 12px; font-weight: 610;
++  color: var(--kht-muted); background: transparent;
++  border: 1px solid color-mix(in srgb, var(--kht-light) 24%, transparent);
++}
++.kh-the-am[aria-pressed='true'] { color: var(--kht-light); }
++.kh-the-dau-xong {
++  display: inline-grid; place-items: center; margin-inline-end: 8px;
++  width: 19px; height: 19px; border-radius: 50%;
++  background: var(--kht-light); color: var(--kht-button-ink); font-weight: 800;
++}
+ .kh-the-actions button.kh-nghieng-may {
+   padding-inline: 12px;
+   border: 1px solid color-mix(in srgb, var(--kht-light) 32%, transparent);
+@@ -65,6 +76,10 @@
+ .kh-the-actions small.kh-nghieng-may { color: var(--kht-muted); }
+ .may-yeu .kh-the .kh-nghieng-may { display: none; }
+ .kh-the-stage {
++  --kht-drag-x: 0px;
++  --kht-drag-y: 0px;
++  --kht-khe: 42px;
++  --kht-doc: 0;
+   grid-area: canh;
+   position: relative;
+   isolation: isolate;
+@@ -103,13 +118,17 @@
+   position: absolute; z-index: 3; top: 12%; left: 50%;
+   width: min(76%, 405px);
+   transform: translate(-50%, 0) translate(var(--kht-drag-x), var(--kht-drag-y));
+-  transition: transform .21s cubic-bezier(.2,.72,.24,1);
++  transition: transform .26s cubic-bezier(.24,1.18,.29,1);
+   touch-action: none;
+   user-select: none;
+   -webkit-user-select: none;
+ }
+ .kh-the[data-buoc='cho'] .kh-the-grip { cursor: grab; }
+-.kh-the .kh-the-grip[data-keo] { cursor: grabbing; transition: none; }
++.kh-the .kh-the-grip[data-keo] {
++  cursor: grabbing; transition: none;
++  transform: translate(-50%, 0) translate(var(--kht-drag-x), var(--kht-drag-y)) rotateX(calc(var(--kht-doc) * 8deg)) scale(1.018);
++  filter: drop-shadow(0 10px 17px #0005);
++}
+ .kh-the-reader {
+   position: absolute;
+   z-index: 2;
+@@ -130,6 +149,7 @@
+   inset: 1% 0 21%;
+   border-top: 1px solid #d7feff6b;
+   background:
++    repeating-linear-gradient(94deg, transparent 0 2px, #d5f0ff13 3px, transparent 5px 7px),
+     linear-gradient(130deg, #e9ffff3c 4%, transparent 33%, #e8ffff20 60%, transparent 76%),
+     linear-gradient(180deg, #2a414e, #12242d 74%, #253640);
+   clip-path: polygon(10% 0,90% 0,100% 71%,94% 96%,6% 96%,0 71%);
+@@ -138,18 +158,39 @@
+   position: absolute; inset: 27% 12% auto; height: 9%; border-radius: 99px;
+   background: #03090c;
+   box-shadow: inset 0 2px 1px #0009, 0 .8px 0 #bedada8a, 0 0 10px var(--kht-shadow);
+-  transition: box-shadow .18s;
++}
++.kh-the-reader-slot::before {
++  content: ""; position: absolute; inset: 1px; border-radius: inherit;
++  background: linear-gradient(90deg, var(--kht-color), var(--kht-light) 49%, var(--kht-light) 52%, var(--kht-color));
++  box-shadow: 0 0 7px var(--kht-light), 0 0 19px var(--kht-color);
++  transform: scaleX(var(--kht-doc));
++  opacity: calc(.39 + var(--kht-doc) * .61);
++}
++.kh-the-reader-top::after {
++  content: ""; position: absolute; inset: 54% 12% 12%;
++  background:
++    repeating-linear-gradient(90deg, #aecad62c 0 1px, transparent 1px 12px) left center / 28% 30% no-repeat,
++    repeating-linear-gradient(90deg, #aecad62c 0 1px, transparent 1px 12px) right center / 28% 30% no-repeat,
++    linear-gradient(90deg, transparent 18%, #daffff39 32%, #daffff23 68%, transparent 83%) center top / 100% 1px no-repeat;
++  pointer-events: none;
+ }
+ .kh-the-reader-led {
+   position: absolute; left: 50%; bottom: 22%; transform: translateX(-50%);
+   width: 22px; height: 2px; border-radius: 2px;
+   background: var(--kht-color); box-shadow: 0 0 8px var(--kht-color);
+ }
+-.kh-the-stage[data-gan] .kh-the-reader-slot, .kh-the[data-buoc='xong'] .kh-the-reader-slot {
++.kh-the-stage[data-gan] .kh-the-reader-led, .kh-the[data-buoc='xong'] .kh-the-reader-led {
+   background: var(--kht-light);
+-  box-shadow: 0 0 8px var(--kht-light), 0 0 24px var(--kht-color);
++  box-shadow: 0 0 7px var(--kht-light), 0 0 14px var(--kht-color);
+ }
+ .kh-the[data-buoc='xong'] .kh-the-portal { opacity: .9; }
++.kh-the-lip {
++  position: absolute; left: 50%; top: 77.5%; z-index: 4; opacity: 0; pointer-events: none;
++  width: min(63%, 340px); height: 5px; border-radius: 0 0 70% 70%;
++  transform: translateX(-50%);
++  background: linear-gradient(180deg, var(--kht-light), #496069 34%, #152832 72%, transparent);
++  box-shadow: 0 -2px 7px color-mix(in srgb, var(--kht-light) 60%, transparent);
++}
+ .kh-the-flare {
+   z-index: 4; pointer-events: none; position: absolute; left: 50%; top: 74%;
+   width: 71%; height: 30%; opacity: 0;
+@@ -166,16 +207,30 @@
+ }
+ .kh-the-sparks i:nth-child(even) { width: 5px; }
+ .kh-the[data-buoc='quet'] .kh-the-grip { animation: kht-ve-dau-doc var(--kht-ms) cubic-bezier(.3,.16,.28,1) both; transition: none; }
++.kh-the[data-buoc='quet'] [data-quet-tay] .kh-the-grip { animation-name: kht-cham-khe; }
+ .kh-the[data-buoc='quet'] .kh-the-portal { animation: kht-mo-cong var(--kht-ms) ease-out both; }
+-.kh-the[data-buoc='quet'] .kh-the-reader-slot { animation: kht-doc-sang var(--kht-ms) ease-out both; }
++.kh-the[data-buoc='quet'] .kh-the-reader-slot::before { animation: kht-doc-sang var(--kht-ms) ease-out both; }
++.kh-the[data-buoc='quet'] .kh-the-lip { animation: kht-mepsang var(--kht-ms) ease-out both; }
+ .kh-the[data-buoc='quet'] .kh-the-flare { animation: kht-loe var(--kht-ms) ease-out both; }
+ .kh-the[data-buoc='quet'] .kh-the-sparks i { animation: kht-hat-sang var(--kht-ms) ease-out both; }
++.kh-the[data-buoc='quet'] [data-quet-tay] .kh-the-reader-slot::before { animation-name: kht-quet-sang; }
++.kh-the[data-buoc='quet'] [data-quet-tay] .kh-the-lip { animation-name: kht-mepsang-tay; }
++.kh-the[data-buoc='quet'] [data-quet-tay] .kh-the-flare { animation-name: kht-loe-tay; }
++.kh-the[data-buoc='quet'] [data-quet-tay] .kh-the-sparks i { animation-name: kht-hat-sang-tay; }
+ @keyframes kht-ve-dau-doc {
+   0% { transform: translate(-50%,0) translate(var(--kht-drag-x),var(--kht-drag-y)); }
+-  30% { transform: translate(-50%,36%) scale(.9) rotateX(18deg); }
+-  38% { transform: translate(-50%,38%) scale(.91) rotateX(16deg); }
+-  54% { transform: translate(-50%,21%) scale(.97) rotateX(8deg); }
+-  77% { transform: translate(-50%,-4%) scale(1.022) rotateX(-3deg); }
++  24% { transform: translate(-50%,var(--kht-khe)) scale(.97) rotateX(9deg); }
++  36% { transform: translate(-50%,calc(var(--kht-khe) + 8px)) scale(.952) rotateX(11deg); }
++  52% { transform: translate(-50%,calc(var(--kht-khe) * .62)) scale(.98) rotateX(5deg); }
++  74% { transform: translate(-50%,-5px) scale(1.022) rotateX(-3deg); }
++  100% { transform: translate(-50%,0); }
++}
++@keyframes kht-cham-khe {
++  0% { transform: translate(-50%,0) translate(var(--kht-drag-x),var(--kht-drag-y)) scale(1.018) rotateX(8deg); }
++  12% { transform: translate(-50%,calc(var(--kht-khe) + 8px)) scale(.957) rotateX(11deg); }
++  29% { transform: translate(-50%,calc(var(--kht-khe) + 6px)) scale(.965) rotateX(9deg); }
++  52% { transform: translate(-50%,calc(var(--kht-khe) * .44)) scale(.99) rotateX(4deg); }
++  72% { transform: translate(-50%,-6px) scale(1.024) rotateX(-3deg); }
+   100% { transform: translate(-50%,0); }
+ }
+ @keyframes kht-mo-cong {
+@@ -184,20 +239,36 @@
+   100% { opacity: .9; transform: translate(-50%,-50%) scale(1); }
+ }
+ @keyframes kht-doc-sang {
+-  0%, 26% { background: #03090c; }
+-  34%, 60% { background: var(--kht-light); box-shadow: 0 0 9px var(--kht-light), 0 0 25px var(--kht-color); }
+-  100% { background: var(--kht-light); box-shadow: 0 0 8px var(--kht-light), 0 0 24px var(--kht-color); }
++  0% { transform: scaleX(.04); opacity: .22; }
++  24% { transform: scaleX(.67); opacity: .8; }
++  33%, 100% { transform: scaleX(1); opacity: 1; }
+ }
++@keyframes kht-quet-sang {
++  0% { transform: scaleX(.9); opacity: .86; }
++  11%, 100% { transform: scaleX(1); opacity: 1; }
++}
++@keyframes kht-mepsang { 0%,22%,64%,100% { opacity: 0; } 31%,49% { opacity: .85; } }
++@keyframes kht-mepsang-tay { 0%,57%,100% { opacity: 0; } 9%,35% { opacity: .85; } }
+ @keyframes kht-loe {
+-  0%, 27% { opacity: 0; }
+-  35% { opacity: .91; transform: translate(-50%,-50%) scale(1,.62); }
+-  65%, 100% { opacity: 0; transform: translate(-50%,-50%) scale(1.41,1.5); }
++  0%, 26% { opacity: 0; }
++  32% { opacity: .85; transform: translate(-50%,-50%) scale(1,.52); }
++  63%, 100% { opacity: 0; transform: translate(-50%,-50%) scale(1.35,1.34); }
++}
++@keyframes kht-loe-tay {
++  0% { opacity: 0; }
++  10% { opacity: .88; transform: translate(-50%,-50%) scale(1,.52); }
++  50%, 100% { opacity: 0; transform: translate(-50%,-50%) scale(1.35,1.34); }
+ }
+ @keyframes kht-hat-sang {
+   0%, 32% { opacity: 0; }
+   39% { opacity: .89; }
+   69%, 100% { opacity: 0; transform: rotate(var(--kht-goc)) translateX(clamp(54px,12vw,132px)) rotate(75deg) scale(.48); }
+ }
++@keyframes kht-hat-sang-tay {
++  0%, 7% { opacity: 0; }
++  15% { opacity: .86; }
++  58%, 100% { opacity: 0; transform: rotate(var(--kht-goc)) translateX(clamp(45px,10vw,108px)) rotate(75deg) scale(.42); }
++}
+ .kh-the[data-buoc='xong'] .kh-the-actions button { margin-bottom: 1px; }
+ .kh-the[data-gon] {
+   --premium-min-height: 148px;
+@@ -207,7 +278,7 @@
+   padding: 12px;
+   border-radius: 19px;
+ }
+-.kh-the[data-gon] .kh-the-stage { height: clamp(264px, 67vw, 310px); border-radius: 14px; }
++.kh-the[data-gon] .kh-the-stage { height: clamp(264px, 75vw, 330px); border-radius: 14px; }
+ .kh-the[data-gon] .kh-the-grip { top: 9%; width: min(87%, 320px); }
+ .kh-the[data-gon] .kh-the-actions { justify-items: center; gap: 5px; }
+ .kh-the[data-gon] .kh-the-status { min-height: 1.5em; max-width: none; margin: 0; text-align: center; }
+diff --git a/src/tm/the-premium/ManKichHoatThe.tsx b/src/tm/the-premium/ManKichHoatThe.tsx
+index 9ad1724..7ad90d3 100644
+--- a/src/tm/the-premium/ManKichHoatThe.tsx
++++ b/src/tm/the-premium/ManKichHoatThe.tsx
+@@ -1,6 +1,7 @@
+ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
+ import TheMonPremium, { type BienThe, type DuLieuTheMon } from './TheMonPremium'
+ import NutNghiengMay from './NutNghiengMay'
++import { taoAmDauDoc } from './am-dau-doc'
+ import './man-kich-hoat-the.css'
+ 
+ interface PropsManKichHoatThe {
+@@ -12,14 +13,13 @@ interface PropsManKichHoatThe {
+ }
+ 
+ type Buoc = 'cho' | 'quet' | 'xong'
+-type Diem = { x: number; y: number }
+-type LuotKeo = Diem & { id: number }
+-const GIUA: Diem = { x: 0, y: 0 }
+-const CANH_DOC_MS = 1180
+-const BAT_SANG_MS = 385
++type LuotKeo = { x: number; y: number; id: number; day: number; ray: number; rong: number; cao: number; yen: boolean }
++const CANH_DOC_MS = 1080
++const BAT_SANG_MS = 258
++const CAN_CHAM = .93
+ const TEN_MON = { toan: 'Toán', ly: 'Lý', hoa: 'Hóa' }
+-const LOI_HUONG_DAN = 'Kéo thẻ xuống đầu đọc hoặc bấm Nhận thẻ.'
+-const GOC_SANG = [-161, -132, -103, -77, -53, -28, 3, 159]
++const LOI_HUONG_DAN = 'Quẹt thẻ xuống khe hoặc bấm Nhận thẻ.'
++const GOC_SANG = [-164, -145, -121, -99, -75, -52, -29, -11, 155, 180]
+ 
+ function gioiHan(so: number, min: number, max: number) {
+   return Math.min(max, Math.max(min, so))
+@@ -32,13 +32,13 @@ function giamChuyenDong() {
+ 
+ export default function ManKichHoatThe({ duLieu, bienThe = 'holo', gon = false, onVaoHoc, nhanVaoHoc = 'Vào học' }: PropsManKichHoatThe) {
+   const [buoc, setBuoc] = useState<Buoc>('cho')
+-  const [viTri, setViTri] = useState<Diem>(GIUA)
+   const [keo, setKeo] = useState(false)
+-  const [gan, setGan] = useState(false)
+   const [lanQuet, setLanQuet] = useState(0)
+   const [yen, setYen] = useState(false)
+-  const dauDoc = useRef<HTMLDivElement>(null)
++  const [batAm, setBatAm] = useState(false)
++  const kheDoc = useRef<HTMLSpanElement>(null)
+   const khoangKeo = useRef<HTMLDivElement>(null)
++  const theKeo = useRef<HTMLDivElement>(null)
+   const hanhDong = useRef<HTMLButtonElement>(null)
+   const diemKeo = useRef<LuotKeo | null>(null)
+   const daNhan = useRef(false)
+@@ -46,10 +46,13 @@ export default function ManKichHoatThe({ duLieu, bienThe = 'holo', gon = false,
+   const traTieuDiem = useRef(false)
+   const henDoc = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+   const henSang = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
++  const amDauDoc = useRef<ReturnType<typeof taoAmDauDoc>>(null)
+ 
+   useEffect(() => () => {
+     clearTimeout(henDoc.current)
+     clearTimeout(henSang.current)
++    amDauDoc.current?.dong()
++    amDauDoc.current = null
+   }, [])
+ 
+   useLayoutEffect(() => {
+@@ -64,99 +67,165 @@ export default function ManKichHoatThe({ duLieu, bienThe = 'holo', gon = false,
+     onVaoHoc()
+   }
+ 
+-  function nhanThe(bangNut: boolean) {
++  function datViTri(x: number, y: number, phanDoc: number) {
++    const stage = khoangKeo.current
++    if (!stage) return
++    stage.style.setProperty('--kht-drag-x', x.toFixed(2) + 'px')
++    stage.style.setProperty('--kht-drag-y', y.toFixed(2) + 'px')
++    stage.style.setProperty('--kht-doc', phanDoc.toFixed(3))
++    stage.toggleAttribute('data-gan', phanDoc >= .56)
++  }
++
++  function khoangCachDoc() {
++    const stage = khoangKeo.current
++    const the = theKeo.current
++    const khe = kheDoc.current?.getBoundingClientRect()
++    if (!stage || !the || !khe) return 36
++    const mep = stage.getBoundingClientRect().top + the.offsetTop + the.offsetHeight
++    return gioiHan(khe.top + khe.height / 2 - mep + 3, 23, stage.clientHeight * .38)
++  }
++
++  async function doiAm() {
++    if (batAm) {
++      amDauDoc.current?.dong()
++      amDauDoc.current = null
++      setBatAm(false)
++      return
++    }
++    if (amDauDoc.current) return
++    try {
++      const am = taoAmDauDoc()
++      if (!am) return
++      amDauDoc.current = am
++      await am.mo()
++      if (amDauDoc.current === am) setBatAm(true)
++    } catch {
++      amDauDoc.current?.dong()
++      amDauDoc.current = null
++    }
++  }
++
++  function nhanThe(bangNut: boolean, day: number) {
+     if (daNhan.current || daVaoHoc.current) return
+     daNhan.current = true
+     traTieuDiem.current = bangNut
+     const tinh = giamChuyenDong()
++    const stage = khoangKeo.current
++    stage?.style.setProperty('--kht-khe', day + 'px')
++    stage?.toggleAttribute('data-quet-tay', !bangNut && !tinh)
+     setYen(tinh)
++    if (tinh || !bangNut) amDauDoc.current?.phat()
+     if (tinh) {
+-      setViTri(GIUA)
++      datViTri(0, 0, 1)
+       setBuoc('xong')
+       return
+     }
++    if (bangNut) datViTri(0, 0, 0)
+     setBuoc('quet')
+-    henSang.current = setTimeout(() => setLanQuet(1), BAT_SANG_MS)
++    henSang.current = setTimeout(() => {
++      if (bangNut) amDauDoc.current?.phat()
++      setLanQuet(1)
++    }, bangNut ? BAT_SANG_MS : 120)
+     henDoc.current = setTimeout(() => {
+-      setViTri(GIUA)
++      datViTri(0, 0, 1)
+       setBuoc('xong')
+     }, CANH_DOC_MS)
+   }
+ 
+-  function oGanDauDoc(x: number, y: number) {
+-    const r = dauDoc.current?.getBoundingClientRect()
+-    return !!r && x >= r.left - 12 && x <= r.right + 12 && y >= r.top - 20 && y <= r.bottom + 42
+-  }
+-
+   function batDau(event: PointerEvent<HTMLDivElement>) {
+     if (buoc !== 'cho' || diemKeo.current || !event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return
+-    diemKeo.current = { x: event.clientX, y: event.clientY, id: event.pointerId }
++    const khung = khoangKeo.current?.getBoundingClientRect()
++    const ray = kheDoc.current?.getBoundingClientRect()
++    if (!khung || !ray) return
++    diemKeo.current = {
++      x: event.clientX, y: event.clientY, id: event.pointerId, day: khoangCachDoc(), ray: Math.max(30, ray.width * .43),
++      rong: khung.width, cao: khung.height, yen: giamChuyenDong(),
++    }
+     event.currentTarget.setPointerCapture(event.pointerId)
+     setKeo(true)
+   }
+ 
++  function chieuKeo(event: PointerEvent<HTMLDivElement>, tu: LuotKeo) {
++    const x = event.clientX - tu.x
++    const y = event.clientY - tu.y
++    const xuong = Math.abs(x) <= tu.ray && y > Math.abs(x) * .65
++    return { x, y, phanDoc: xuong ? gioiHan(y / tu.day, 0, 1) : 0 }
++  }
++
++  function nhaTay(event: PointerEvent<HTMLDivElement>) {
++    diemKeo.current = null
++    setKeo(false)
++    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId)
++  }
++
++  function chamKhe(event: PointerEvent<HTMLDivElement>, tu: LuotKeo, x: number, y: number) {
++    nhaTay(event)
++    if (!tu.yen) datViTri(x * .12, gioiHan(y, tu.day * CAN_CHAM, tu.day + 6), 1)
++    nhanThe(false, tu.day)
++  }
++
+   function dangKeo(event: PointerEvent<HTMLDivElement>) {
+     const tu = diemKeo.current
+-    const khung = khoangKeo.current?.getBoundingClientRect()
+-    if (tu?.id !== event.pointerId || !khung) return
+-    const ganDauDoc = oGanDauDoc(event.clientX, event.clientY)
+-    setGan(ganDauDoc)
+-    if (giamChuyenDong()) return
+-    setViTri({
+-      x: gioiHan(event.clientX - tu.x, -khung.width * .27, khung.width * .27),
+-      y: gioiHan(event.clientY - tu.y, -20, khung.height * .42),
+-    })
++    if (tu?.id !== event.pointerId) return
++    const { x, y, phanDoc } = chieuKeo(event, tu)
++    if (phanDoc === 1) {
++      chamKhe(event, tu, x, y)
++      return
++    }
++    const hutVao = gioiHan((phanDoc - .46) / .54, 0, 1) ** 2
++    const ngang = gioiHan(x, -tu.rong * .28, tu.rong * .28) * (1 - .88 * hutVao)
++    const doc = gioiHan(y, -18, tu.cao * .42)
++    datViTri(tu.yen ? 0 : ngang, tu.yen ? 0 : doc, phanDoc)
+   }
+ 
+   function ketThuc(event: PointerEvent<HTMLDivElement>, huy = false) {
+     const tu = diemKeo.current
+     if (tu?.id !== event.pointerId) return
+-    diemKeo.current = null
+-    setKeo(false)
+-    setGan(false)
+-    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId)
+-    if (!huy && event.clientY > tu.y + 20 && oGanDauDoc(event.clientX, event.clientY)) nhanThe(false)
+-    else setViTri(GIUA)
++    const { x, y, phanDoc } = chieuKeo(event, tu)
++    if (!huy && phanDoc >= CAN_CHAM) chamKhe(event, tu, x, y)
++    else {
++      nhaTay(event)
++      datViTri(0, 0, 0)
++    }
+   }
+ 
+-  const bien = {
+-    '--kht-ms': CANH_DOC_MS + 'ms',
+-    '--kht-drag-x': viTri.x + 'px',
+-    '--kht-drag-y': viTri.y + 'px',
+-  } as CSSProperties
++  const bien = { '--kht-ms': CANH_DOC_MS + 'ms' } as CSSProperties
+ 
+   return <section className="kh-the" data-kich-hoat-the="" data-buoc={buoc} data-mon={duLieu.mon}
+     data-gon={gon || undefined} data-tinh={yen || undefined} style={bien} aria-label="Nhận thẻ">
+     {!gon && <div className="kh-the-title">
+       <h1>Nhận thẻ <span>{TEN_MON[duLieu.mon]} {duLieu.khoi}</span></h1>
+     </div>}
+-    <div className="kh-the-stage" ref={khoangKeo} data-gan={gan || undefined}>
++    <div className="kh-the-stage" ref={khoangKeo}>
+       <div className="kh-the-grid" aria-hidden="true" />
+       <div className="kh-the-portal" aria-hidden="true"><i /><i /><i /></div>
+-      <div className="kh-the-reader" ref={dauDoc} data-dau-doc-the="" aria-hidden="true">
+-        <span className="kh-the-reader-base" /><span className="kh-the-reader-top" /><span className="kh-the-reader-slot" /><span className="kh-the-reader-led" />
++      <div className="kh-the-reader" data-dau-doc-the="" aria-hidden="true">
++        <span className="kh-the-reader-base" /><span className="kh-the-reader-top" /><span className="kh-the-reader-slot" ref={kheDoc} /><span className="kh-the-reader-led" />
+       </div>
+-      <div className="kh-the-grip" data-tay-cam-the="" data-keo={keo || undefined} onPointerDown={batDau}
++      <div className="kh-the-grip" data-tay-cam-the="" data-keo={keo || undefined} ref={theKeo} onPointerDown={batDau}
+         onPointerMove={dangKeo} onPointerUp={ketThuc} onPointerCancel={event => ketThuc(event, true)}
+         onLostPointerCapture={event => ketThuc(event, true)}>
+         <TheMonPremium duLieu={duLieu} bienThe={bienThe} doLapLanh={100} dieuKhien={false} lanQuet={lanQuet} reduceMotion={yen} />
+       </div>
+-      <div className="kh-the-flare" aria-hidden="true" />
++      <div className="kh-the-lip" aria-hidden="true" /><div className="kh-the-flare" aria-hidden="true" />
+       <div className="kh-the-sparks" aria-hidden="true">
+         {GOC_SANG.map(goc => <i key={goc} style={{ '--kht-goc': goc + 'deg' } as CSSProperties} />)}
+       </div>
+     </div>
+     <div className="kh-the-actions">
+       <p className="kh-the-status" role="status" aria-live="polite">
+-        {buoc === 'xong' ? 'Thẻ đã sẵn sàng. Bắt đầu học thôi!' : buoc === 'quet' ? 'Đang đọc thẻ…' : LOI_HUONG_DAN}
++        {buoc === 'xong' ? <><span className="kh-the-dau-xong" aria-hidden="true">✓</span>Thẻ đã sẵn sàng.</> : buoc === 'quet' ? 'Đang đọc thẻ…' : LOI_HUONG_DAN}
+       </p>
+       <button className="kh-the-hanh-dong" type="button" ref={hanhDong} disabled={buoc === 'quet'}
+-        onClick={() => buoc === 'xong' ? vaoHoc() : nhanThe(true)}>
++        onClick={() => buoc === 'xong' ? vaoHoc() : nhanThe(true, khoangCachDoc())}>
+         {buoc === 'xong' ? nhanVaoHoc : buoc === 'quet' ? 'Đang đọc thẻ…' : 'Nhận thẻ'}
+         {buoc !== 'quet' && <span aria-hidden="true">→</span>}
+       </button>
+       {buoc !== 'xong' && <button className="kh-the-di-ngay" type="button" onClick={vaoHoc}>{nhanVaoHoc} ngay</button>}
+       {buoc !== 'quet' && !yen && <NutNghiengMay />}
++      {buoc === 'cho' && <button className="kh-the-am" type="button" aria-pressed={batAm} onClick={() => void doiAm()}>
++        {batAm ? 'Âm quẹt: Bật' : 'Âm quẹt: Tắt'}
++      </button>}
+     </div>
+   </section>
+ }
+diff --git a/src/tm/the-premium/the-mon-premium.css b/src/tm/the-premium/the-mon-premium.css
+index cf882a5..80c4d5a 100644
+--- a/src/tm/the-premium/the-mon-premium.css
++++ b/src/tm/the-premium/the-mon-premium.css
+@@ -33,29 +33,41 @@ button:focus-visible { outline: 2px solid var(--tr-hs-nut, #2b9f73); outline-off
+ }
+ .face::before {
+   position: absolute; content: ""; inset: 0; border-radius: inherit; pointer-events: none; z-index: 8;
+-  box-shadow: inset 0 0 0 1px #ffffff43, inset 0 2px 0 #ffffff64, inset 0 -2px 1px #0004;
++  box-shadow: inset 0 0 0 1px #c9edfa62, inset 0 2px 0 #ffffff56, inset 0 -2px 1px #0009;
++}
++.front::before {
++  box-shadow:
++    inset 0 0 0 1px #ffffff54, inset 0 0 0 2px #06101c99,
++    inset 0 2px 0 #ffffff54, inset 0 -3px 1px #0009;
+ }
+ .front::after {
+   content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 2px; z-index: 9; pointer-events: none;
+-  background: conic-gradient(from 20deg at var(--light-x) var(--light-y), transparent, var(--edge) 13%, #fffbe4 19%, #bd96fa 24%, transparent 39% 70%, var(--edge) 82%, transparent 96%);
+-  opacity: calc(var(--foil) * .85);
++  background: conic-gradient(from 9deg at var(--light-x) var(--light-y),
++    #06162440, var(--edge) 12%, #f8ffff 17%, #a28bff 22%, #16233396 32% 55%,
++    #566cac 64%, #b6f4ff 70%, #ffe1a6 74%, var(--edge) 80%, #06162440 96%);
++  opacity: calc(var(--foil) * .93);
+   mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+   mask-composite: exclude;
+ }
+-.front, .back { box-shadow: 0 27px 42px -12px #000a, 0 8px 12px -5px #000c; }
++.front, .back { box-shadow: 0 2px 0 #02070e, 0 4px 1px #172331, 0 23px 38px -14px #000b, 0 9px 16px -7px #000d; }
+ .front { color: #f6f7f9; background: #0b1216; }
+ .front[data-style="holo"] {
+-  background: radial-gradient(ellipse at 78% 45%, var(--dim), #0a1115 80%);
++  background:
++    radial-gradient(ellipse 59% 93% at 79% 57%, var(--dim), transparent 83%),
++    linear-gradient(141deg, #111b27, #080d15 35%, #0b1420 73%, #070c13);
+ }
+ .front[data-style="metal"] {
+   color: #fff5e6;
+-  background: repeating-linear-gradient(0deg,#fff0 0 .8px,#fff1 1.1px,#fff0 2px),
+-    linear-gradient(123deg,#141417,#252227 26%,color-mix(in srgb,var(--dim),#555458 48%) 65%,#28262b 89%,#111215);
++  background:
++    repeating-linear-gradient(0deg, #fff0 0 1px, #f0fbff12 1.4px, #0a0c1814 2px, #fff0 2.6px),
++    linear-gradient(121deg, #151820, #2a2e38 25%, #10141d 43%, color-mix(in srgb,var(--dim),#69717d 64%) 65%, #222834 88%, #0c1015);
+ }
+-.front[data-style="metal"]::after { opacity: calc(var(--foil) * .32); }
++.front[data-style="metal"]::after { opacity: calc(var(--foil) * .45); }
+ .front[data-style="pearl"] {
+   color: #14282c;
+-  background: radial-gradient(ellipse at 73% 53%, var(--pearl), #eef3ee 66%, #fbfbef);
++  background:
++    radial-gradient(ellipse at 75% 54%, var(--pearl), #edf4f470 58%, transparent),
++    linear-gradient(116deg, #faf9f0, #e1edef 53%, #faefdf 87%, #fbfbef);
+ }
+ .texture, .foil, .scan, .scene { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+ .texture { z-index: 0; }
+@@ -64,9 +76,22 @@ button:focus-visible { outline: 2px solid var(--tr-hs-nut, #2b9f73); outline-off
+ .scan { z-index: 3; }
+ .front[data-style="holo"] .texture {
+   background:
+-    repeating-radial-gradient(ellipse at 68% 51%, transparent 0 10px,#98edfb14 11px 12px,transparent 13px 18px),
+-    repeating-linear-gradient(121deg, transparent 0 5px,#ffffff10 6px,transparent 7px 11px);
+-  mask-image: linear-gradient(90deg,transparent 18%,black 73%);
++    repeating-linear-gradient(60deg, #0000 0 16px, #9deeca30 16.5px, #0000 17.5px 34px) 0 0 / 34px 30px,
++    repeating-linear-gradient(120deg, #0000 0 16px, #81afd528 16.5px, #0000 17.5px 34px) 0 0 / 34px 30px,
++    repeating-linear-gradient(0deg, #0000 0 14px, #b3f6ec26 14.5px, #0000 15px 30px);
++  mask-image: radial-gradient(ellipse 64% 94% at 87% 34%, #000 8%, #000a 54%, transparent 95%);
++}
++.showcase[data-subject="toan"] .front[data-style="holo"] .texture {
++  background:
++    repeating-linear-gradient(45deg, #0000 0 17px, #ffc98738 17.5px, #0000 18.5px 28px),
++    repeating-linear-gradient(135deg, #0000 0 17px, #d1c4fa32 17.5px, #0000 18.5px 28px),
++    repeating-radial-gradient(circle at 75% 48%, #0000 0 25px, #fff3b727 25.5px, #0000 26.5px 32px);
++}
++.showcase[data-subject="ly"] .front[data-style="holo"] .texture {
++  background:
++    repeating-radial-gradient(ellipse at 97% 78%, #0000 0 11px, #90c5ff42 11.5px, #0000 12.5px 20px),
++    repeating-radial-gradient(ellipse at 56% 30%, #0000 0 14px, #97cfff2e 14.5px, #0000 15.5px 23px),
++    repeating-linear-gradient(90deg, #0000 0 19px, #c7d5ff18 19.5px, #0000 20.5px 22px);
+ }
+ .front[data-style="metal"] .texture {
+   inset: 3%; width: 94%; height: 94%; border: 1px solid color-mix(in srgb,var(--edge),#ffffff15 74%); border-radius: 15px;
+@@ -80,22 +105,24 @@ button:focus-visible { outline: 2px solid var(--tr-hs-nut, #2b9f73); outline-off
+ .foil {
+   opacity: var(--foil);
+   background:
+-    radial-gradient(ellipse at var(--light-x) var(--light-y), #fff4, #c9e7ff25 18%, transparent 49%),
+-    repeating-linear-gradient(119deg, #facf5c12 0 3px, #c565da66 4px, #82f1dc77 6px, #b9dcff44 7px, #fff0 9px 12px),
+-    conic-gradient(from 55deg at var(--light-x) var(--light-y), #b88ffc65, #8bf1c42a 13%, #fff1 22%, #ffdb6c60 31%, #ffb8cb39 46%, #87c1ff42 64%, #b88ffc65);
++    radial-gradient(ellipse 31% 74% at var(--light-x) var(--light-y), #faffff65, #c9ecff2b 21%, transparent 65%),
++    repeating-linear-gradient(120deg, #0000 0 3px, #c491fc32 4px, #83f7e54d 5.5px, #a598df21 6.5px, #0000 8px 11px),
++    conic-gradient(from 33deg at var(--light-x) var(--light-y),
++      #ffb0c121 0%, #ffd68c6b 10%, #ffb2d9ad 16%, #8bc8ff73 22%, #67e3d338 28%,
++      transparent 41% 56%, #8f8fff91 68%, #a9ebfa42 78%, #ffe1a733 88%, #ffb0c121);
+   mix-blend-mode: screen; filter: hue-rotate(var(--hue));
+-  mask-image: linear-gradient(109deg, transparent 32%, #0008 49%, #000e 69%, #0007 100%);
++  mask-image: linear-gradient(109deg, transparent 27%, #0005 48%, #000d 67%, #000a 83%, #0004 100%);
+ }
+ .front[data-style="metal"] .foil {
+-  opacity: calc(var(--foil) * .76);
+-  background: radial-gradient(ellipse 42% 75% at var(--light-x) var(--light-y), #ffe9bd98, #91c3ff33 25%, transparent 90%);
+-  mask-image: repeating-linear-gradient(90deg,#0001 0 1px,#000c 2px,#0009 5px);
++  opacity: calc(var(--foil) * .79);
++  background: radial-gradient(ellipse 52% 25% at var(--light-x) var(--light-y), #f5fff9b0, #abc6ff56 24%, #e4a87c24 62%, transparent 100%);
++  mask-image: repeating-linear-gradient(0deg,#0001 0 1px,#000c 1.5px,#0009 3.5px);
+ }
+ .front[data-style="pearl"] .foil {
+   opacity: calc(var(--foil) * .73); mix-blend-mode: multiply;
+   background:
+-    radial-gradient(ellipse 50% 70% at var(--light-x) var(--light-y),#ffc4d8aa, #e6acf664 35%,transparent 80%),
+-    conic-gradient(from 15deg at var(--light-x) var(--light-y), #95e8e272, #ffeaac64, #fefcda 33%,#b4c9ff74, #f6afe970, #95e8e272);
++    radial-gradient(ellipse 42% 67% at var(--light-x) var(--light-y), #ffd0daa0, #d9b7f472 28%, transparent 84%),
++    conic-gradient(from 15deg at var(--light-x) var(--light-y), #95e8e272, #ffeaac64, #fefcda 33%, #a1d8ffab 57%, #f6afe970, #95e8e272);
+   mask-image: linear-gradient(101deg,transparent 32%,#000a 60%,black);
+ }
+ .scan {
+@@ -235,6 +262,12 @@ button:focus-visible { outline: 2px solid var(--tr-hs-nut, #2b9f73); outline-off
+   .statistics > div { padding-top: .8cqw; }
+   .statistics dd { font-size: max(11px, 3.4cqw); }
+ }
++@container (max-width: 300px) {
++  .layout-holo .headline, .layout-holo .foot { line-height: 1.12; }
++  .layout-holo .card-title { margin-top: 1cqw; margin-bottom: 1.6cqw; }
++  .layout-holo .foot { padding-top: .85cqw; }
++  .layout-holo .expiry { padding-block: 2px; }
++}
+ @media (prefers-reduced-motion: reduce) {
+   .card-motion, .flip { transition: none; }
+ }

@@ -89,6 +89,10 @@ export function taoTrinhVe(ctx: CanvasRenderingContext2D) {
     };
   }
 
+  function mixPoint(a: DiemChieu, b: DiemChieu, t: number): Diem2D {
+    return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  }
+
   // Platonic solid, with the visible triangles sorted by depth.
   const phi = (1 + Math.sqrt(5)) / 2;
   const vertices: Diem3D[] = [
@@ -106,17 +110,19 @@ export function taoTrinhVe(ctx: CanvasRenderingContext2D) {
     const benTrai = Math.min(...points.map(point => point[0]));
     const chieuNgang = Math.max(...points.map(point => point[0])) - benTrai;
     const anhCanh = (x: number) => motDomSang(tuThe.vet, (x - benTrai) / chieuNgang, .27) * tuThe.sang * anh;
-    const faces = facets.map(facet => facet.map(index => points[index]));
-    const depth = (face: DiemChieu[]) => face.reduce((sum, point) => sum + point[2], 0);
-    faces.sort((a, b) => depth(a) - depth(b));
-    faces.forEach(([a, b, c], index) => {
-      const z = (a[2] + b[2] + c[2]) / 3;
+    const faces = facets.map(([i, j, k], index) => {
+      const [a, b, c] = [points[i], points[j], points[k]];
+      return { a, b, c, index, z: (a[2] + b[2] + c[2]) / 3 };
+    });
+    faces.sort((a, b) => a.z - b.z);
+    faces.forEach(({ a, b, c, index, z }) => {
       const hue = palette.h + 12 * Math.sin(index * .88 + toaDo.x * 2) + 46 * toaDo.x * anh;
       const loe = anhCanh((a[0] + b[0] + c[0]) / 3);
-      const light = 27 + z * 19 + 18 * (1 + Math.sin(index * 2.31)) + loe * 18;
+      const light = 27 + z * 19 + 15 * (1 + Math.sin(index * 2.31)) + loe * 18;
       const gradient = ctx.createLinearGradient(a[0], a[1], c[0], c[1]);
-      gradient.addColorStop(0, "hsl(" + hue + " 78% " + light + "% / .96)");
-      gradient.addColorStop(.45, "hsl(" + (hue + 7) + " 58% " + (light * .58) + "% / .8)");
+      gradient.addColorStop(0, "hsl(" + hue + " 88% " + light + "% / .97)");
+      gradient.addColorStop(.24, "hsl(" + (hue - 9) + " 73% " + (light * .83) + "% / .88)");
+      gradient.addColorStop(.68, "hsl(" + (hue + 10) + " 58% " + (light * .54) + "% / .93)");
       gradient.addColorStop(1, "hsl(" + (hue - 7) + " 76% 19% / .9)");
       ctx.beginPath();
       ctx.moveTo(a[0], a[1]);
@@ -135,6 +141,15 @@ export function taoTrinhVe(ctx: CanvasRenderingContext2D) {
         ctx.lineWidth = size * .018;
         ctx.stroke();
         ctx.restore();
+      }
+      // A second polished line placed within each visible cut face.
+      if (z > .22) {
+        const [refletX, refletY] = mixPoint(b, c, .74);
+        const reflet = ctx.createLinearGradient(a[0], a[1], refletX, refletY);
+        reflet.addColorStop(0, "#fff7d160");
+        reflet.addColorStop(.42, "#90def639");
+        reflet.addColorStop(1, "#fff0");
+        stroke([mixPoint(a, b, .16), [refletX, refletY], mixPoint(a, c, .53)], reflet, Math.max(.35, size * .007));
       }
     });
     points.forEach(([x, y, z], index) => {
@@ -199,18 +214,26 @@ export function taoTrinhVe(ctx: CanvasRenderingContext2D) {
     ctx.lineJoin = "round";
     stroke(outline.map(([x, y]) => [x + size * .065, y + size * .09]), "#060e25", size * .31);
     const gradient = ctx.createLinearGradient(outline[0][0], outline[0][1], outline[0][0] - size * .3, outline[0][1] + size * .85);
-    gradient.addColorStop(0, palette.pale);
-    gradient.addColorStop(.19, palette.light);
-    gradient.addColorStop(.43, "#426fb9");
-    gradient.addColorStop(.74, "#152c56");
-    gradient.addColorStop(1, "#8baddb");
+    gradient.addColorStop(0, "#bfc9eb");
+    gradient.addColorStop(.31, "#607d9e");
+    gradient.addColorStop(.51, "#1b2944");
+    gradient.addColorStop(.69, "#718cad");
+    gradient.addColorStop(.83, "#abc6d8");
+    gradient.addColorStop(1, "#3d5479");
     stroke(outline.map(([x, y]) => [x, y]), palette.deep, size * .33);
     stroke(outline.map(([x, y]) => [x, y]), gradient, size * .26);
-    stroke(outline.map(([x, y]) => [x - size * .025, y - size * .045]), "#e7faff71", size * .025);
+    stroke(outline.map(([x, y]) => [x - size * .033, y - size * .052]), "#e7faff91", size * .017);
+    stroke(outline.map(([x, y]) => [x + size * .039, y + size * .043]), "#060a21a2", size * .02);
     const caps = [[outline[0], outline[1]], [outline[outline.length - 1], outline[outline.length - 2]]];
     caps.forEach(([a, b], i) => {
-      stroke([[a[0], a[1]], [b[0], b[1]]], i === 0 ? "#4b91ff" : "#7554d7", size * .245);
-      stroke([[a[0] - size * .052, a[1]], [b[0] - size * .052, b[1]]], "#deedff86", size * .035);
+      const enamel = ctx.createLinearGradient(a[0] - size * .15, a[1], a[0] + size * .16, b[1]);
+      enamel.addColorStop(0, i === 0 ? "#1b4776" : "#33235b");
+      enamel.addColorStop(.30, i === 0 ? "#80defe" : "#be9aff");
+      enamel.addColorStop(.62, i === 0 ? "#448eff" : "#7359d3");
+      enamel.addColorStop(1, i === 0 ? "#22467d" : "#302456");
+      stroke([[a[0], a[1]], [b[0], b[1]]], enamel, size * .235);
+      stroke([[a[0] - size * .061, a[1]], [b[0] - size * .061, b[1]]], "#deedffa9", size * .019);
+      stroke([[b[0] - size * .081, b[1] + size * .091], [b[0] + size * .091, b[1] + size * .092]], "#f7feff71", size * .013);
       const loe = motDomSang(tuThe.vet, i, .24) * tuThe.sang * anh;
       if (loe > .06) glow(a[0], a[1], size * .20, palette.light, loe * .82);
       spark(a[0], a[1] - size * .05, size * (.06 + .16 * loe) * anh, palette.pale);
@@ -267,21 +290,27 @@ export function taoTrinhVe(ctx: CanvasRenderingContext2D) {
       const shineY = y - r * (.42 - toaDo.y * .28);
       const glass = ctx.createRadialGradient(shine, shineY, r * .02, x, y, r * 1.07);
       glass.addColorStop(0, "#fefff9");
-      glass.addColorStop(.09, "hsl(" + hue + " 91% 84%)");
+      glass.addColorStop(.07, "hsl(" + hue + " 91% 89%)");
       glass.addColorStop(.29, "hsl(" + (hue + 12) + " 68% " + (lit + 16) + "%)");
       glass.addColorStop(.67, "hsl(" + hue + " 69% " + (lit - 12) + "%)");
-      glass.addColorStop(.85, "hsl(" + (hue + 17) + " 68% 18%)");
-      glass.addColorStop(1, "hsl(" + (hue + 28) + " 85% 60%)");
+      glass.addColorStop(.82, "hsl(" + (hue + 17) + " 74% 16%)");
+      glass.addColorStop(.92, "hsl(" + (hue + 24) + " 76% 29%)");
+      glass.addColorStop(1, "hsl(" + (hue + 34) + " 85% 67%)");
       ctx.beginPath();
       ctx.arc(x, y, r, 0, tau);
       ctx.fillStyle = glass;
       ctx.fill();
-      ellipse(x, y, r - .35, r - .35, palette.pale + "9c", Math.max(.55, r * .027));
+      ellipse(x, y, r - .35, r - .35, palette.pale + "79", Math.max(.45, r * .02));
       const reflection = Array.from({length: 15}, (_, i): Diem2D => {
         const angle = .02 + i * .097;
         return [x + r * Math.cos(angle) * .83, y + r * Math.sin(angle) * .79];
       });
       stroke(reflection, "hsl(" + (hue + 61) + " 95% 82% / .64)", Math.max(.65, r * .071));
+      ctx.beginPath();
+      ctx.ellipse(x - r * .06, y + r * .08, r * .79, r * .73, -.27, .54, 2.5);
+      ctx.strokeStyle = "hsl(" + (hue + 88) + " 92% 87% / .32)";
+      ctx.lineWidth = Math.max(.38, r * .047);
+      ctx.stroke();
       const loe = motDomSang(tuThe.vet, moc, .23) * tuThe.sang * anh;
       if (loe > .06) {
         glow(shine, shineY, r * 1.4, palette.light, loe * .67);
@@ -325,13 +354,13 @@ export function taoTrinhVe(ctx: CanvasRenderingContext2D) {
   }
 
   function drawOrbit(x: number, y: number, size: number, palette: BangMau, pulse: number) {
-    const count = chatLieu === "pearl" ? 31 : chatLieu === "holo" ? 41 : 12;
+    const count = chatLieu === "pearl" ? 23 : chatLieu === "holo" ? 33 : 12;
     for (let i = 0; i < count; i++) {
       const spin = i * 2.39996 + toaDo.x * .17;
       const distance = size * (.83 + ((i * 13) % 31) / 39 + pulse * .12);
       const a = x + Math.sin(spin) * distance;
       const b = y + Math.cos(spin) * distance * .73;
-      const alpha = anh * (.29 + (i % 4) * .16);
+      const alpha = anh * (.18 + (i % 4) * .16 + pulse * .23);
       ctx.save();
       ctx.globalAlpha = alpha;
       const glint = chatLieu === "pearl" ? palette.mid : palette.pale;
@@ -340,7 +369,7 @@ export function taoTrinhVe(ctx: CanvasRenderingContext2D) {
         spark(a, b, size * (.05 + pulse * .095), glint);
       } else {
         ctx.beginPath();
-        ctx.arc(a, b, .45 + i % 3 * .44, 0, tau);
+        ctx.arc(a, b, Math.max(.4, size * (.004 + i % 3 * .004)), 0, tau);
         ctx.fillStyle = glint;
         ctx.fill();
       }

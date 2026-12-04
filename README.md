@@ -2,7 +2,7 @@
 
 Mở [trang thử thẻ](https://quancn12.github.io/card_edit/) để nhận thẻ ngay trong trình duyệt.
 
-- [Demo nhận thẻ](demo-kich-hoat-the.html) có đầu đọc, phản hồi riêng theo từng môn và nút vào học ngay.
+- [Demo nhận thẻ](demo-kich-hoat-the.html) có khe đọc sáng theo độ gần, bắt mép thẻ khi quẹt và âm thanh tùy chọn.
 - [Demo mặt thẻ](demo-the-premium.html) có ba chất liệu cho mỗi môn, hiệu ứng nghiêng, lật và quét sáng.
 - [Gói tích hợp cho web](goi-the-mon-premium.zip) chứa bản vá đầy đủ, các bản vá nâng cấp, mã React và hai demo.
 - [Ghi chú nghiên cứu](nghien-cuu-studio-hoat-hinh.md) ghi lại các nguồn tham khảo về chất liệu và chuyển động.
